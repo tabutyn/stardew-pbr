@@ -2005,6 +2005,7 @@ internal sealed partial class Capture
         bool basket=tex.Name=="maps/springobjects" && tex.Art!=null && r.X==16 && s.Y==16 && r.Y==0 && s.X==0 &&
             CrabBasket.Frame(tex.Width/16,new(xy.X,xy.Y),new(q.Span.X,q.Span.Y)) &&
             crabPots.Any(p=>CrabBasket.Position(new(p.X,p.Y),new(lo.X,lo.Y)));
+        (int X,int Y)? buildingRoot=null;
         var native=NativeBuilding(tex,lo,hi);
         if(native!=null)
         {
@@ -2059,6 +2060,7 @@ internal sealed partial class Capture
         if(pondLayer is { } basin)
         {
             model=Design.Pond;
+            buildingRoot=((basin.Left+region.X)/16,(basin.Top+region.Y)/16);
             tx=basin.Left;
             ty=basin.Top;
             anchor=basin.Bottom;
@@ -2084,6 +2086,7 @@ internal sealed partial class Capture
                         b.X,b.Width,b.Height))continue;
                     model=Designs.Building(b.Type.ToLowerInvariant(),(int)MathF.Round(xy.Y));
                 }
+                buildingRoot=(b.X,b.Y);
                 tx=b.X;ty=end;nearest=diff;
                 anchor=end*16;depth=b.Height*16;
             }
@@ -2163,6 +2166,7 @@ internal sealed partial class Capture
         {
             parts.Add((k,tx,ty),id=kinds.Count);kinds.Add(k);
         }
+        if(id>0 && buildingRoot.HasValue)world.BuildingRoots.TryAdd(id,buildingRoot.Value);
         // Keep the first native draw for each assembled prop. Ground is
         // shared across cells and uses the map's actual layer at the pin.
         if(id>0 && k is not (Kind.Ground or Kind.Paving or Kind.Wood or Kind.Water or Kind.Ridge) && tex.Name.Length>0)

@@ -54,6 +54,13 @@ internal readonly record struct Receiver(Vector4 Position,Vector4 Normal,Vector4
         in Options settings,Vector3 tint,Vector3 glow,float support,bool patch=false)=>
         Encode(point,patch?4:3,shading,face,finish,settings,tint,-1,glow,support,default,0);
 
+    // The range (2, 2.5] identifies a translucent static building in the
+    // game camera. Keep the physical roof point for its share of the light.
+    internal Receiver ThroughRoof(float transmission,float floor)=>this with {
+        Position=Position with {W=2+.5f*transmission},
+        SkyReflection=new(0,0,0,Position.Z-floor)
+    };
+
     internal static Receiver Background(Vector3 rgb)=>new(default,default,default,default,new(rgb,0),default);
 }
 internal readonly record struct Emitter(Vector3 Point,Vector3 Color,float Reach,int Exclude=int.MinValue,int Sign=-1,bool ReplacedLive=false,
@@ -286,6 +293,7 @@ internal sealed partial class Lighting
 {
     readonly GpuFrame deferred=new();
     (int X,int Y,int W,int H,bool Fishing,Vector3 Haze,int Rows,bool Normals,bool Underground,bool Torches,bool Isolated,float Metal,float Roughness,bool Rgb) previousGrid;
+    int previousFade;
     LightWindow? snapshot;
     internal GpuFrame Snapshot(int x,int y,Sky sky,float time,Options options,DisplayMode mode=DisplayMode.Lit)
     {
@@ -335,7 +343,9 @@ internal sealed partial class Lighting
         if(scroll)deferred.Scroll(dx,dy);
         var fall=map.Frame.World.Fall;
         int phase=fall?.Phase(window.WaveSeconds)??0;
-        if(!fresh && !scroll && !deferred.PoseChanged && water.IsEmpty && fall==null)return deferred;
+        bool opacityChanged=previousFade!=coverage.FadeVersion;
+        previousFade=coverage.FadeVersion;
+        if(!opacityChanged && !fresh && !scroll && !deferred.PoseChanged && water.IsEmpty && fall==null)return deferred;
         previousGrid=grid;
         int sample=0,j=0;
         for(int y=region.Y;y<region.Y+region.Height;y++)
@@ -345,7 +355,9 @@ internal sealed partial class Lighting
             bool wet=sample<water.Length && water[sample].Index==j;
             bool retained=!fresh && (!scroll || ((uint)(x-region.X+dx)<(uint)region.Width &&
                 (uint)(y-region.Y+dy)<(uint)region.Height));
-            if(retained && owner==0 && !wet && deferred.Data[j].Position.W<3 && fall?.Covers(x,y)!=true)continue;
+            float through=rgb || wet || region.Mode!=DisplayMode.Lit?0:coverage.Through(i);
+            if(retained && owner==0 && !wet && deferred.Data[j].Position.W<3 && fall?.Covers(x,y)!=true &&
+                !(opacityChanged && (through>0 || deferred.Data[j].Position.W>2)))continue;
             if(owner==0 || owner==patch.Owner)
             {
                 float z=map.Height[i];
@@ -412,6 +424,7 @@ internal sealed partial class Lighting
                 }
                 var tile=Receiver.Static(map,id,ProbeSolids.PaintedPoint(map,id,x,y,z),shading,receiverFace,
                     m,options,tint,glow,sign?id:reflection,cliff,wet,materialInk,reflectedSun,deferred);
+                if(through>0)tile=tile.ThroughRoof(through,coverage.CameraHeight(i));
                 if(scroll && !retained)deferred.Data[slot]=tile;
                 else deferred.Store(slot,tile);
             }

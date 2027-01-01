@@ -7,6 +7,9 @@ namespace StardewPBR;
 internal sealed class WorldGeometry
 {
     internal readonly Dictionary<int,ObjectAsset> Objects=new();
+    // A building may have several independently painted owners. The native
+    // footprint is stable through repainting, capture offsets and roof fades.
+    internal readonly Dictionary<int,(int X,int Y)> BuildingRoots=new();
     internal readonly HashSet<int> StencilOwners=new();
     internal readonly HashSet<int> ActiveScreens=new();
     internal readonly HashSet<int> TorchFlames=new();

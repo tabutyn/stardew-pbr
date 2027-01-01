@@ -776,7 +776,8 @@ internal sealed partial class Lighting
                 lampBlocked=(window.Lamp[j]>0 || window.LampSpecular[j]>0) && shadows.Moving.Lamp(point);
             }
             bool nearFruit=window.Fruit.HasValue && Abs(col+.5f-center.X)<reach && Abs(row+.5f-center.Y)<vertical;
-            if(!nearFruit && owner==0 && !receiver && !lampBlocked && exposure==window.Exposure[j] && fixedShade[i]==0)
+            float through=receiver?0:coverage.Through(i);
+            if(through==0 && !nearFruit && owner==0 && !receiver && !lampBlocked && exposure==window.Exposure[j] && fixedShade[i]==0)
             {
                 // Restore the exact stationary texel, even if a silhouette
                 // or moving shadow occupied it on the previous draw.
@@ -810,7 +811,15 @@ internal sealed partial class Lighting
                     factor-=fixtureShade==null?torchTint*fixedShade[i]:fixtureShade[i];
                     factor=Vector3.Max(receiver?Vector3.Zero:ambient,factor);
                 }
-
+                if(through>0)
+                {
+                    float ground=coverage.CameraHeight(i);
+                    var behind=new Vector3(col+.5f,row+.5f+ground,ground);
+                    float lit=casts?shadows.Visibility(behind,Vector3.UnitZ,sky.Direction,calibration,body:false):1;
+                    var light=ambient+sky.DiffuseSky+sky.Beam*(lit*Max(0,sky.Direction.Z));
+                    factor=Vector3.Lerp(factor,light,through);
+                    glow*=1-through;
+                }
             }
             else factor=glow=default;
             if(receiver)

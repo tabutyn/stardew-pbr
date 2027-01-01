@@ -690,6 +690,16 @@ internal sealed class LiveLighting
         int x=Math.Clamp(view.X/4-area.X-32,0,w-width),y=Math.Clamp(view.Y/4-area.Y-32,0,h-height);
         return new(x,y,width,height,Math.Clamp(p.X/4-area.X,0,w-1),Math.Clamp(p.Y/4-area.Y,0,h-1),drawMode,Directed?0:CursorGain);
     }
+    readonly Dictionary<(int,int),float> buildingOpacity=new();
+    bool UpdateBuildings(ActorCoverage coverage,GameLocation location)
+    {
+        buildingOpacity.Clear();
+        if(drawMode==DisplayMode.Lit && orbit==null)
+            foreach(var b in location.buildings)
+                if(b.alpha<1)buildingOpacity[(b.tileX.Value,b.tileY.Value)]=b.alpha;
+        return coverage.SetBuildings(buildingOpacity);
+    }
+
     void Draw(object? sender,RenderedWorldEventArgs e)
     {
         if(!Available() || farm!=Game1.currentLocation ||
@@ -832,6 +842,7 @@ internal sealed class LiveLighting
                 if(lanternPosition is { } source)ready.Source=source;
                 fresh=true;
             }
+            if(UpdateBuildings(renderer.Coverage,Game1.currentLocation))fresh=true;
             if((emittersChanged || GpuComposite.Device?.PendingLights==true) && ready.Deferred)
             {
                 fresh=true;
