@@ -8,7 +8,8 @@ namespace StardewPBR;
 // identify a drawing of it. Neither the room nor the neighbors are keys.
 internal readonly record struct RoomKey(string Sheet,int Columns,int Tile)
 {
-    internal bool Mural=>(Sheet,Columns) is ("mermaid_house_tiles",9) or ("qinutroom_tilesheet",14);
+    internal bool Mural=>(Sheet,Columns) is ("mermaid_house_tiles",9) or ("qinutroom_tilesheet",14) or
+        ("masterycavetilesheet",15);
     internal bool Paper=>Sheet=="walls_and_floors" && Columns==16 && Tile<336;
     // The timber end panels replace the last wallpaper row on Buildings.
     internal bool PanelFoot=>Sheet=="farmhouse_tiles" && Columns==12 && Tile is 204 or 205 or 206;

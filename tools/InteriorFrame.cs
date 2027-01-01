@@ -73,9 +73,9 @@ internal static class InteriorFrame
             "towninterior" or "towninterior_2" or "walls_and_floors" or "cooptiles" or "farmhouse_tiles" or
             "bathhouse_tiles" or "boattunneltiles" or "darkroom_tiles" or "elliotthousetiles" or
             "island_fieldoffice_tilesheet" or "island_hut_tilesheet" or "leotreehouse_tilesheet" or
-            "mermaid_house_tiles" or "movietheater_tilesheet" or "movietheaterscreen_tilesheet" or
+            "masterycavetilesheet" or "mermaid_house_tiles" or "movietheater_tilesheet" or "movietheaterscreen_tilesheet" or
             "qinutroom_tilesheet" or "submarine_tilesheet" or "witchhuttiles" or "sewertiles" or "stadium_tiles") ||
-        name is "Club" or "Island_CaptainRoom" or "SamShow" or "MasteryCave";
+        name is "Club" or "Island_CaptainRoom" or "SamShow";
 
     internal static (MapBuildings,InteriorBuilder) Layout(xTile.Map map,string name,IReadOnlyDictionary<string,string>? choices=null)
     {
@@ -84,7 +84,7 @@ internal static class InteriorFrame
             house:map.TileSheets.Any(s=>IndoorWall.AtlasKey(s.ImageSource)=="farmhouse_tiles"),
             animalHouse:map.TileSheets.Any(s=>AnimalRoomArt.Sheet(s.ImageSource)),
             slime:name=="SlimeHutch",library:name=="ArchaeologyHouse");
-        var room=new InteriorBuilder(map,sites,infer:!MasteryCaveArt.Native("Maps/"+name),choices:choices);
+        var room=new InteriorBuilder(map,sites,choices:choices);
         return (sites,room);
     }
 
@@ -101,8 +101,6 @@ internal static class InteriorFrame
             return (x,y)=>BitConverter.ToUInt32(sheet.Bytes,4*(y*sheet.Width+x));
         });
         InteriorBuilder.Prepare(world,sites,area,room,decoratable:false);
-        bool chamber=MasteryCaveArt.Native("Maps/"+name);
-        if(chamber)world.MineWallPaint=new byte[w*h];
         var floors=new MapBuildings.Floor[w/16*(h/16)];
         var bare=new bool[w*h];
         Array.Fill(bare,true);
@@ -189,12 +187,6 @@ internal static class InteriorFrame
                     if(index==0 && (key=="Back" || owners[n]<=1 || border.Underlay))
                         underlay[n]=0xff000000u|(uint)(rgb[3*n]|rgb[3*n+1]<<8|rgb[3*n+2]<<16);
                     if(color.A<128 && site==null)continue;
-                    if(chamber && MasteryCaveArt.Sheet(sheet) && v<MasteryCaveArt.Height)
-                    {
-                        byte surface=MasteryCaveArt.Surface(px,py,color.R,color.G);
-                        world.MineWallPaint![n]=surface;
-                        if(surface==MineLobbyArt.Rock)input.Profiles?.Stone(px,py,(byte)Math.Max(1,(color.R+2*color.G+color.B)/4),false);
-                    }
                     int id=index;
                     if(site is { } part)
                     {
@@ -234,7 +226,6 @@ internal static class InteriorFrame
             }
         }
         if(matte!=null)sites.FinishBackdrop(matte,area,floors,i=>bare[i],i=>(rgb[3*i]|rgb[3*i+1]|rgb[3*i+2])==0);
-        if(chamber)DungeonArt.CutDetachedStone(world.MineWallPaint!,w,h);
         room.FinishFloor(world,area,underlay);
         return input with {Indoors=true,Sprites=sprites.ToArray(),Underlay=underlay};
     }

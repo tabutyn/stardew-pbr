@@ -368,6 +368,10 @@ internal static class RoomChecks
                                 int ink=RoomSprite.Get(src).Crown[col%16];
                                 if(ink<16)first=row*16+ink;
                             }
+                            // A dip crossing a 16-pixel seam may
+                            // continue for only a few more pixels.
+                            if(first==int.MaxValue && folds.TryGetValue((col/16,y+1,key.Sheet),out var below))
+                                first=(y+1)*16+RoomSprite.Get(below).Crown[col%16];
                             return first;
                         }
                         int roof=Top(0);

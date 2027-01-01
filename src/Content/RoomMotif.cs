@@ -49,6 +49,16 @@ internal sealed record RoomMotif(int Wall,int Floor,int Start,params (int Left,i
         }
     };
 
+    // The tablet is also repeated on Front above the plinth.
+    internal static readonly RoomMotif Lectern=new(-1,140,0)
+    {
+        Overlay=(219,112,1),
+        Outline=(x,y)=>y>=16 || y>=11 && x is >=3 and <13
+    };
+    internal static readonly RoomMotif Note=new(-1,140,0,
+        (7,9),(6,10),(5,11),(4,13),(4,15),(4,15),(1,15),(0,15),
+        (0,14),(0,12),(0,11),(1,10),(2,10),(3,9),(5,7));
+
     internal static readonly RoomMotif ConsoleDesk=new(34,62,0)
     {
         Folded=true,

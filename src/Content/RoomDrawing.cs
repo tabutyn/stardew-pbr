@@ -57,6 +57,11 @@ internal sealed record RoomDrawing(Design Model,int Columns,params int[] Tiles)
             new(157,10,96),new(160,10,99),new(192,42,131)),
         Motif(Design.RoomProjector),Motif(Design.RoomFilmReel)
     };
+    static readonly RoomDrawing[] Relief={
+        Crown(new("masterycavetilesheet",15,32),11,6,6,null,
+            (0,96),(16,80),(32,80),(48,64),(128,64),(144,80),(160,80),(175,95)),
+        Motif(Design.RoomStoneLectern),Motif(Design.RoomParchment)
+    };
     static readonly RoomDrawing[] Monitors={
         Crown(new("qinutroom_tilesheet",14,0),14,5,4,null,
             (17,80),(32,65),(74,65),(86,53),(147,53),(159,65),(209,65),(224,80)),
@@ -72,6 +77,7 @@ internal sealed record RoomDrawing(Design Model,int Columns,params int[] Tiles)
     internal static RoomDrawing[]? For(string sheet,int columns)=>(sheet,columns) switch {
         ("towninterior",32)=>Canvas,
         ("qinutroom_tilesheet",14)=>Monitors,
+        ("masterycavetilesheet",15)=>Relief,
         ("mermaid_house_tiles",9)=>Stage,
         ("boattunneltiles",10)=>Wharf,
         ("darkroom_tiles",7)=>Prints,

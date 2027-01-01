@@ -403,6 +403,12 @@ internal static partial class RoomFinish
         uint Ink(int i,int j)=>art.Pixel(art.X-art.Width/2+i,art.Y-art.Height+j);
         switch(design)
         {
+            case Design.RoomStoneLectern:
+                return z>=5?Ink(Math.Clamp(x,3,12),Math.Clamp(31-z-d,11,24)):
+                    Ink(Math.Clamp(x,0,15),top?27:31-z);
+            case Design.RoomParchment:
+                // Read the writing on the upper face, even along the curl.
+                return normal.Z>0?0:Ink(7,10);
             case Design.RoomConsoleDesk:
                 if(z<8)return Ink(x<32?10:62,31-z);
                 if(z<10 && !top)return Ink(x,31-z);

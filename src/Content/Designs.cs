@@ -179,6 +179,7 @@ internal enum Design
     RoomBroadleaf, RoomSpearleaf, RoomRubberPlant, RoomBirdNest, RoomTuftedSofa, RoomLongTuftedSofa, RoomLongAisle, RoomLowAisle, RoomSingleAisle,
     RoomColdCase, RoomLongColdCase,
     RoomRedSale, RoomGreenSale, RoomOrangeSale, RoomPurpleSale, RoomFruitRack, RoomPrizeMachine, RoomLounge, RoomConsoleDesk,
+    RoomStoneLectern, RoomParchment,
 }
 
 internal static class Designs

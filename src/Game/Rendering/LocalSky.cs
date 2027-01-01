@@ -15,7 +15,7 @@ internal static class LocalSky
         string path=here.mapPath.Value;
         return here.Name=="Mine" ||
             DungeonArt.FixedCave(path) || DungeonArt.CompactCave(path) || DungeonArt.Lair(path) ||
-            MasteryCaveArt.Native(path);
+            string.Equals(path?.Replace('\\','/'),"Maps/MasteryCave",StringComparison.OrdinalIgnoreCase);
     }
     public static Sky Read(GameLocation here)
     {

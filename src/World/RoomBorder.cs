@@ -156,6 +156,7 @@ internal static class RoomBorder
 
     internal const int Height=48;
     internal static bool Matte(RoomKey key,int r,int g,int b)=>
+        key is {Sheet:"masterycavetilesheet",Columns:15} && (r<25 || r<g+8 || (r,g,b)==(35,24,17)) ||
         Math.Max(r,Math.Max(g,b))<=12 || key.Sheet=="elliotthousetiles" && (r,g,b)==(21,8,0) ||
         key.Sheet=="darkroom_tiles" && (r,g,b)==(40,1,0);
 
