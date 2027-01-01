@@ -6,6 +6,33 @@
 
 [The scheduler](../../src/Rendering/LocalProbes.cs) tracks up to 24 blocks, with an 11³ texture per block including a one-sample halo. World positions determine their keys. Age and scene features determine which one runs next. Complete live rays sample the current surface sheet, independently of the pinned global solution. The next exchange revisits affected surface rows and updates both sides of a pending blend. Admission and eviction include adjacent blend strips. The directory checks full keys before sampling and retires unused entries. In large locations (over 512 game pixels along either axis) each local face uses 2 × 2 directions. Smaller locations use 4 × 4. The local textures reserve about 3.42 MiB including scratch and directory. See [the diffuse basis and visibility checks](../../RENDERING.md).
 
+## Farm frame budget
+
+The game builds a visibility cache as the world enters the renderer. Sprite Atlas and iPad continue to author assets without allocating or tracing any probes. The cache is local to a resident scene. No probe values or environment-specific link data go into a shared asset, a save or a map file.
+
+1. [Surface ownership](../../src/Rendering/LocalProbes.cs) includes every intersecting live pose, even when streamed terrain has taken higher slot numbers. Cells and hit lists keep their world addresses.
+2. [Surface links](../../src/Rendering/SurfaceLinks.cs) store the visible subset of the eight primary interpolation corners on each side, separately for the coarse and local fields. The first complete gather fills the masks. The shader derives neighbor indices and weights from the immutable surface point and grid spacing, and evaluates the current radiance and clearance. Geometry stamps cover old and new pose footprints plus path reach. The 27-node rescue ring always traces. Full reference bypasses the cache, as do analytic planes and insufficient cache budgets.
+3. The [return schedule](../../src/Rendering/ProbeContacts.cs) combines edits and local publications, writing both sides of an active transition in one pass where needed. A separate global strip advances the frozen field. The renderer publishes completed histories together and drops incomplete visibility buffers on resize.
+4. Direct light at a surface survives outside swept solar shadows and the affected lamp disks. Old and new footprints include cursor movement, changed fixtures and removals. Global input changes, spectral shadows, gel lighting and more than 16 affected disks can trigger a complete evaluation.
+5. [Camera receivers](../../src/Rendering/GpuFrame.cs) reuse unchanged actor records and skip empty spans. Partial uploads share up to 4 MiB of staging space. Larger changes can still transfer directly.
+6. [Streaming](../../src/Rendering/SurfaceStreaming.cs) prepares one outdoor strip on a worker. The graphics thread accepts only the exact required extent and rebuilds immediately on a miss. Larger budgets allow preallocating the second surface sheet. On reuse, upload the rows changed since that sheet's own epoch.
+7. [GPU timing](../../src/Rendering/VolumeTiming.cs) adjusts the global strip size with asynchronous queries. Preserve the previous minimum gather progress and prioritize local work. A lower trial floor stretched one sweep to 6.8 s on the Farm, so the final schedule reserves 4–5 ms for tracing or return work. Actual frame times can exceed this target.
+
+### Matched GTX 1080 walks
+
+One isolated Standard Farm replay for each build at 09:30, Adaptive, 4 × 4 base faces, 32 × 32 × 17 base nodes, 5 levels, aperture on, cursor off. The same 706 × 426 wide-view coverage was requested at both zooms. Exclude the first nine frames of each segment and screenshot intervals. FPS is 1,000 divided by the mean elapsed frame time. Measurements use the lighting changes through 0ef8f6e8 against 1efb62bf. The later Atlas integration was separate.
+
+| Build | West at 100%, 331 frames | East at 75%, 327 frames | Standing at 75%, 204 frames |
+| --- | ---: | ---: | ---: |
+| Original | 26.51 FPS | 20.56 FPS | 23.71 FPS |
+| Through phase 4 | 29.39 FPS | 21.93 FPS | 26.61 FPS |
+| Through phase 6 | 33.79 FPS | 25.25 FPS | 29.50 FPS |
+| Final | 34.40 FPS | 26.52 FPS | 32.50 FPS |
+
+West and east 95th percentile frame times fell from 49.12 and 62.30 ms to 40.41 and 52.45 ms. Worst walking frames were 74.22 and 82.20 ms. Peak walking probe GPU allocation rose from 880.7 to 980.7 MiB, CPU surface storage from 298.7 to 320.5 MiB and process working set from 2,864 to 3,260 MiB. The new walk kept the baseline's three completed global sweeps and 325 and 324 local updates. The worst measured surface transfer fell from 95.29 to 19.43 ms. There is still a gap to 16.67 ms, particularly for direct and reflected surface lighting across large fields.
+
+A separate instrumented replay counted zero missed retained contacts over 658 moving frames and 204 stationary frames. The CPU suite compares prefetched strips and changed-zoom recovery with fresh construction. The hardware test reads back the same frozen surface field with and without cached visibility and compares the linear values before exposure. These targeted checks do not establish pixel identity for every scene.
+
 ## Adaptive measurements
 
 The bedroom run on the GTX 1080 at 07:30 used 4 × 4 base faces, 32 × 32 × 17 base nodes and five distance levels. The inspector was closed for frame timing. Across 422 frames the mean was 17.08 ms (58.53 FPS), the 95th percentile was 19.85 ms and the largest frame was 39.81 ms. The same startup and capture exclusions described below apply. The complete recording reached 434 local publications, 11 resident blocks and six global sweeps. The median reported sweep took 1.12 s elapsed and 194 ms of GPU trace time. Local updates, surface shading and all other rendering are outside that GPU timer. The probe GPU allocation peaked at 53.8 MiB, CPU surface storage at 12.7 MiB and process working set at 2,041 MiB.
