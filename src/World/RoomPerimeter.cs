@@ -34,6 +34,27 @@ internal sealed class RoomPerimeter
 
     internal enum Family { Animal, Timber, Stone }
 
+    // Recessed sills and stepped headers extend only the painted
+    // width of the rail. The offset moves the joint as a unit. A
+    // negative start carries the side back to the previous bearing.
+    internal static IEnumerable<IndoorWall.Board> EndBoards(RoomKey key)
+    {
+        if(key is {Sheet:"towninterior",Columns:32,Tile:2131})
+        {
+            yield return new(0,0,false);
+            yield return new(48,0,false);
+        }
+        if(key is not {Sheet:"cooptiles",Columns:4})yield break;
+        if(key.Tile==5)yield return new(32,-32,false);
+        if(key.Tile is 3 or 7 or 8 or 10)
+        {
+            foreach(int offset in new[]{0,5,13})
+                yield return new(offset,key.Tile is 8 or 10?-offset:0,false);
+            if(key.Tile is 8 or 10)yield return new(0,8,false);
+            if(key.Tile==3)yield return new(32,0,false);
+        }
+    }
+
     // The three stamps at a bevel are a header end, a turn and the
     // start of a rail in the neighboring column. A lone corner index on
     // a lower layer can simply be a collision stamp under a square joint.
@@ -241,11 +262,14 @@ internal sealed class RoomPerimeter
                 !(animal && id==8 && Tile(x,y+1)==0);
             if(logs && y==height-1 && (left || right))top+=serviceGap;
             bool hidden=!rear && result.Behind.Contains((x,y));
+            int setback=south?frontDepth+(y==height-2?serviceGap:0):0;
+            int straight=animal && id==8 && Tile(x,y+1)==0 && Tile(x,y-1)==4?-16:
+                animal && id==0 && Tile(x,y-1)==8 && Tile(x,y+1)==4?16:0;
+            IndoorWall.Board? board=null;
+            if(straight==0 && (animal && id is 3 or 5 or 7 or 8 or 10 || stone && id==2131))
+                board=new(rear || divider?rise:setback,side==IndoorWall.Side.Front?Math.Min(0,top):top-setback,false);
             result.Caps[(x,y)]=(id,new(rise,rear || divider,hidden,side,
-                Strip:new(l,top,r,Face(x,y),
-                    animal && id==8 && Tile(x,y+1)==0 && Tile(x,y-1)==4?-16:
-                    animal && id==0 && Tile(x,y-1)==8 && Tile(x,y+1)==4?16:0,
-                    South:south?frontDepth+(y==height-2?serviceGap:0):0)));
+                Strip:board==null?new(l,top,r,Face(x,y),straight,setback):null,Timber:board));
             // The last row of the bend is shared with the floor. Its
             // open triangle must remain visible from above.
             if(rear)

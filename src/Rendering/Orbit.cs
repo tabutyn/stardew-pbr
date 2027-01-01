@@ -1309,20 +1309,7 @@ internal sealed partial class Survey : WorldPrimitives
                     {
                         uint gateInk=sheet?.Gate!=null?sheet.Pixel(sx,sy):0;
                         uint trimInk=returnFace?scene.RoomPaint!.Sample(owner,p,normal,foundation):
-                            roomTrim?scene.Frame.World.Paint[owner].Pixel(sx,sy):0;
-                        if(roomTrim && !returnFace && trim.Timber is {Start:<0} && trimInk==0)
-                        {
-                            var cap=scene.Frame.World.Paint[owner];
-                            trimInk=cap.Pixel(sx,cap.Y-16);
-                        }
-                        // The barn divider uses two painted elbows to hide
-                        // the cutaway. On the physical west wall, continue
-                        // the adjacent straight beam through both tiles.
-                        if(roomTrim && !artAngle && normal.Z>.8f &&
-                            trim.Strip is {StraightOffset:var stripOffset} && stripOffset!=0 &&
-                            (uint)sx<w && (uint)(sy+stripOffset)<h &&
-                            scene.Frame.World.Paint.TryGetValue(scene.Frame.Owner[(sy+stripOffset)*w+sx],out var straight))
-                            trimInk=straight.Pixel(sx,sy+stripOffset);
+                            roomTrim?scene.RoomPaint!.Top(owner,trim,sx,sy,!artAngle):0;
                         if(glassRim && !artAngle && (normal.Z<.8f || trimInk==0))
                             trimInk=GlassRoomArt.WallInk(scene.Frame.World.Paint[owner],trim,p,foundation);
                         // The fitted channel is a single-valued surface in

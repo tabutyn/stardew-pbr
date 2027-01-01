@@ -126,7 +126,8 @@ internal static class RoomBake
                 _=>-1
             };
             var shape=RoomBorder.Find(key);
-            if(shape==null && !RoomPerimeter.TimberTile(id))continue;
+            var ends=RoomPerimeter.EndBoards(key).ToArray();
+            if(shape==null && ends.Length==0 && !RoomPerimeter.TimberTile(id))continue;
             var art=sheets["Maps/"+key.Sheet];
             int left=16*(key.Tile%key.Columns),top=16*(key.Tile/key.Columns);
             var mask=new bool[16,16];
@@ -145,10 +146,11 @@ internal static class RoomBake
                 for(int x=0;x<16;x++)
                     if(y+(bend<0?x:15-x)>=15)mask[x,y]=false;
             }
-            foreach(int h in shape is { } part?new[]{part.Rise}:new[]{16,29,32,45,48,61,64})
+            foreach(int h in ends.Length!=0?new[]{key.Sheet=="cooptiles"?32:48}:shape is { } part?new[]{part.Rise}:new[]{16,29,32,45,48,61,64})
             {
                 var sockets=new HashSet<Board>();
-                if(shape is { } source)
+                if(ends.Length!=0)sockets.UnionWith(ends);
+                else if(shape is { } source)
                 {
                     sockets.UnionWith(RoomBorder.Sockets(source));
                 }

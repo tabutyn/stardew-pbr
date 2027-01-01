@@ -7,7 +7,7 @@ internal static class RoomChecks
 {
     static readonly HashSet<RoomKey> checkedSources=new();
     static readonly HashSet<(RoomKey,string)> isolated=new();
-    internal static int TrimJoints,PanelSeats,TexturedSides,ExtendedFloors;
+    internal static int TrimJoints,PanelSeats,TexturedTops,TexturedSides,ExtendedFloors;
     internal static int Sources=>checkedSources.Count;
     internal static int Views=>isolated.Count;
 
@@ -58,12 +58,11 @@ internal static class RoomChecks
         var caps=new Dictionary<(int,int),(RoomKey Key,int Base,HashSet<(int X,int Y,int Z)> Top)>();
         foreach(var (owner,part) in world.RoomParts)
         {
-            if(part.Trim is not {Timber:{ } board} trim)continue;
+            if(part.Trim is not {Cutaway:false,GlassTile:<0} trim)continue;
             var key=part.Asset.Key;
             var draw=RoomDraw.Select(scene,part);
             var top=new HashSet<(int X,int Y,int Z)>();
             int level=(int)draw.Offset.Z;
-            caps[(part.X,part.Y)]=(key,level,top);
             foreach(var f in draw.Faces)
             {
                 if(f.Normal.Z<.9f)
@@ -86,6 +85,15 @@ internal static class RoomChecks
                 }
             }
             if(top.Count==0)throw new InvalidDataException($"No trim top {key}");
+            foreach(var (x,y,z) in top)
+            {
+                var paint=scene.RoomPaint!.Top(owner,trim,x,y-z+trim.PaintShift,true);
+                if(paint>>24<128 || paint==OrbitArt.UnpaintedBuilding)
+                    throw new InvalidDataException($"Missing cap material {key} ({part.X},{part.Y}) at ({x},{y},{z})");
+                TexturedTops++;
+            }
+            if(trim.Timber is not { } board)continue;
+            caps[(part.X,part.Y)]=(key,level,top);
             // Validate every occupied and empty source cell against the
             // baked top, rather than checking only a shared bounding box.
             for(int y=board.Start;y<16;y++)

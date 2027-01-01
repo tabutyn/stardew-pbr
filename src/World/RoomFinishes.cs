@@ -125,6 +125,20 @@ internal sealed class RoomFinishes
         }
     }
 
+    // Carry an extended rail's exposed grain back along the same
+    // painted column. At a paired elbow the straight side continues
+    // past the cutaway, sampling the adjoining run in world space.
+    internal uint Top(int owner,IndoorWall.Trim trim,int x,int y,bool orbit)
+    {
+        var cap=frame.World.Paint[owner];
+        if(orbit && trim.Strip is {StraightOffset:var step} && step!=0 &&
+            (uint)x<frame.Width && (uint)(y+step)<frame.Height &&
+            frame.World.Paint.TryGetValue(frame.Owner[(y+step)*frame.Width+x],out var run) &&
+            run.Pixel(x,y+step) is uint paint && paint!=0)return paint;
+        if(trim.Timber is {Start:<0})y=Math.Max(y,cap.Y-16);
+        return cap.Pixel(x,y);
+    }
+
     internal uint Sample(int owner,Vector3 point,Vector3 normal,float foundation)
     {
         int u=(int)MathF.Floor(MathF.Abs(normal.X)>.9f?point.Y+frame.Area.Y:point.X+frame.Area.X)&15;

@@ -131,7 +131,7 @@ internal sealed class RoomSprite
         var p=new Vector3(0,trim.Height,trim.Height);
         var paint=Faces.Select(f=>new Facet(f.A+p,f.B+p,f.C+p,f.Normal)).ToArray();
         var result=new Structure(paint,16,16,back,forwardDepth:front,physicalFaces:solid);
-        if(trim.Strip!=null)result.UsePaintedContacts();
+        if(trim.Strip!=null || trim.Timber!=null)result.UsePaintedContacts();
         return result;
     }
     static Dictionary<RoomKey,RoomSprite> Read()
