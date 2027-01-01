@@ -2,6 +2,29 @@ using System.Numerics;
 
 namespace StardewPBR;
 
+// Position.w is shared by the camera buffer, the lighting pass and the
+// probe sender pass. Other textures (lights, plots, panels) have their own ABI.
+internal static class ReceiverTag
+{
+    internal const float Empty=0,Surface=1,Window=1.25f,Water=1.5f,Cliff=2,ClearRoof=2.5f,Actor=3,Patch=4;
+    internal static bool Moving(float tag)=>tag>=Actor;
+    internal static bool Roof(float tag)=>tag>Cliff && tag<=ClearRoof;
+    internal static bool SendsLight(float tag)=>tag is not (Empty or Window or Water);
+    internal static float Through(float transmission)=>Cliff+(ClearRoof-Cliff)*Math.Clamp(transmission,0,1);
+
+    // Generated once with decimal points even on comma-decimal hosts.
+    internal static readonly string Shader=FormattableString.Invariant($@"
+const float rxEmpty={Empty:0.0##}, rxSurface={Surface:0.0##}, rxWindow={Window:0.0##},
+    rxWater={Water:0.0##}, rxCliff={Cliff:0.0##}, rxClearRoof={ClearRoof:0.0##},
+    rxActor={Actor:0.0##}, rxPatch={Patch:0.0##};
+bool movingReceiver(float tag) {{ return tag>=rxActor; }}
+bool sendingReceiver(float tag) {{ return tag!=rxEmpty && tag!=rxWindow && tag!=rxWater; }}
+float roofTransmission(float tag) {{
+    return tag>rxCliff && tag<=rxClearRoof ? (tag-rxCliff)/(rxClearRoof-rxCliff) : 0.;
+}}
+");
+}
+
 // The art camera and free camera have different visibility queries, but
 // submit the same receivers, lights and world instances. No device objects
 // cross to a scene worker. Positions retain the map's stored Z convention.
@@ -23,9 +46,12 @@ internal readonly record struct Receiver(Vector4 Position,Vector4 Normal,Vector4
     // Both cameras resolve visibility before handing a surface to this
     // encoder. Only the gameplay patch needs a second underlying sample.
     static Receiver Encode(Vector3 p,float kind,Vector3 shading,Vector3 face,Material finish,
-        in Options settings,Vector3 tint,float signOrMirror,Vector3 glow,float payload,Vector3 sky,float air)=>
-        new(new(p,kind),new(shading,finish.Metal*settings.Metal),
-            new(face,finish.Rough+settings.Roughness),new(tint,signOrMirror),new(glow,payload),new(sky,air));
+        in Options settings,Vector3 tint,float signOrMirror,Vector3 glow,float payload,Vector3 sky,float air)
+    {
+        var material=finish.Adjust(settings);
+        return new(new(p,kind),new(shading,material.Metal),new(face,material.Rough),
+            new(tint,signOrMirror),new(glow,payload),new(sky,air));
+    }
 
     internal static Receiver Static(Scene scene,int owner,Vector3 point,Vector3 shading,Vector3 face,
         Material finish,in Options settings,Vector3 tint,Vector3 glow,float signOrMirror,
@@ -45,19 +71,19 @@ internal readonly record struct Receiver(Vector4 Position,Vector4 Normal,Vector4
             else if(frame.Eye.Y<0 && world.RoomTrim.ContainsKey(owner))
                 glass=world.FrontGlass.At(point,out center);
             if(glass && yard.View(point,frame.Eye,frame.Sky,center) is { } landscape)
-                return Encode(point,1.25f,shading,face,finish,settings,tint,-1,landscape,0,default,0);
+                return Encode(point,ReceiverTag.Window,shading,face,finish,settings,tint,-1,landscape,0,default,0);
         }
-        return Encode(point,cliff?2:wet?1.5f:1,shading,face,finish,settings,tint,signOrMirror,glow,ink,sky,scene.AirHeight(owner,point.Z));
+        return Encode(point,cliff?ReceiverTag.Cliff:wet?ReceiverTag.Water:ReceiverTag.Surface,shading,face,finish,settings,tint,signOrMirror,glow,ink,sky,scene.AirHeight(owner,point.Z));
     }
 
     internal static Receiver Moving(Vector3 point,Vector3 shading,Vector3 face,Material finish,
         in Options settings,Vector3 tint,Vector3 glow,float support,bool patch=false)=>
-        Encode(point,patch?4:3,shading,face,finish,settings,tint,-1,glow,support,default,0);
+        Encode(point,patch?ReceiverTag.Patch:ReceiverTag.Actor,shading,face,finish,settings,tint,-1,glow,support,default,0);
 
     // The range (2, 2.5] identifies a translucent static building in the
     // game camera. Keep the physical roof point for its share of the light.
-    internal Receiver ThroughRoof(float transmission,float floor)=>this with {
-        Position=Position with {W=2+.5f*transmission},
+    internal Receiver ThroughRoof(float transmission,float floor)=>transmission<=0?this:this with {
+        Position=Position with {W=ReceiverTag.Through(transmission)},
         SkyReflection=new(0,0,0,Position.Z-floor)
     };
 
@@ -141,7 +167,7 @@ internal sealed class GpuFrame
         Array.Copy(occupied,Math.Max(0,d),occupied,Math.Max(0,-d),Height*Width-Math.Abs(d));
     }
     internal long Revision;
-    internal bool Mismatch(int pixel,int owner)=>(Data[Address(pixel)].Position.W>=3)!=(owner<0);
+    internal bool Mismatch(int pixel,int owner)=>ReceiverTag.Moving(Data[Address(pixel)].Position.W)!=(owner<0);
     internal void Edit(bool full)
     {
         Revision++;
@@ -158,7 +184,7 @@ internal sealed class GpuFrame
         int index=Address(i);
         // A returning edge may match a record that survived in its ring
         // slot, even though the linear occupancy mask just scrolled.
-        if(occupied.Length!=0)occupied[i]=(byte)(value.Position.W>=3?1:0);
+        if(occupied.Length!=0)occupied[i]=(byte)(ReceiverTag.Moving(value.Position.W)?1:0);
         if(!Full)
         {
             ref readonly var old=ref Data[index];
@@ -184,7 +210,7 @@ internal sealed class GpuFrame
         get
         {
             var p=Data[(Height/2)*Width+Width/2].Position;
-            return p.W==0?Source:new(p.X,p.Y,p.Z);
+            return p.W==ReceiverTag.Empty?Source:new(p.X,p.Y,p.Z);
         }
     }
     internal View? Window,ProbeView,WideProbeView;
@@ -379,7 +405,7 @@ internal sealed partial class Lighting
                 (uint)(y-region.Y+dy)<(uint)region.Height));
             float through=rgb || wet || region.Mode!=DisplayMode.Lit?0:coverage.Through(i);
             if(retained && owner==0 && !wet && deferred.StaticAt(j) && fall?.Covers(x,y)!=true &&
-                !(opacityChanged && (through>0 || deferred.Data[deferred.Address(j)].Position.W>2)))continue;
+                !(opacityChanged && (through>0 || ReceiverTag.Roof(deferred.Data[deferred.Address(j)].Position.W))))continue;
             if(owner==0 || owner==patch.Owner)
             {
                 float z=map.Height[i];

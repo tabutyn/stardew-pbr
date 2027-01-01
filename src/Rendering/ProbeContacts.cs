@@ -738,11 +738,11 @@ internal sealed unsafe partial class ShadowDevice
             for(int i=0;i<data.Height*data.Width;i++)
             {
                 float kind=data.Data[data.Address(i)].Position.W;
-                if(kind is 0 or 1.25f or 1.5f)continue;
-                if(kind>=3)live++;
+                if(!ReceiverTag.SendsLight(kind))continue;
+                if(ReceiverTag.Moving(kind))live++;
                 total++;
                 if(CameraAudit[i].W==0)continue;
-                if(kind>=3)moving++;
+                if(ReceiverTag.Moving(kind))moving++;
                 matching++;
             }
             CameraHits=matching;CameraTotal=total;

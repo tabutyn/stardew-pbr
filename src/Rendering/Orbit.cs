@@ -332,7 +332,7 @@ internal sealed partial class Survey : WorldPrimitives
                     }
                     int actor=ActorRays.Owner(0)-id;
                     float support=0;
-                    var finish=metal?new Material(.86f,.24f):new Material(0,.9f);
+                    var finish=metal?Material.Handle:new Material(0,.9f);
                     int sx=(int)Floor(point.X),sy=(int)Floor(point.Y-point.Z);
                     if(actors!=null && (uint)actor<actors.Length)
                     {
@@ -683,7 +683,7 @@ internal sealed partial class Survey : WorldPrimitives
         else if(sheet?.Gate!=null)kind=Kind.Fence;
         else if(sheet!=null)kind=sheet.Prop?.Kind??(id==-2?Kind.Decor:Kind.Farmer);
         var value=metal && id>=0 && ArchitecturalRelief.HasGlazing(scene.Frame.Sprites[id].Design)
-            ?new Material(.46f,.18f):Scene.ReviewMaterial(kind,ink,metal);
+            ?Material.Glass:Scene.ReviewMaterial(kind,ink,metal);
         if(!metal && !underDeck && sheet==null && timber.Ink==0 && (uint)x<w && (uint)y<h)
         {
             int i=y*w+x;

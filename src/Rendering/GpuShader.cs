@@ -84,7 +84,7 @@ vec3 solarLoss(vec4 depth,float receiver,float delta,float filtered) {
     internal const string Vertex=@"void main() {
         gl_Position=vec4(gl_VertexID==1?3.0:-1.0,gl_VertexID==2?3.0:-1.0,0.0,1.0);
     }";
-    internal const string Fragment=@"
+    internal static readonly string Fragment=ReceiverTag.Shader+@"
 uniform int cursorField,lightLayers,areaLayers;
 uniform sampler2D sentLight, receivers, sunA, sunB, areaA, areaB, fixtures, visibilityMap;
 uniform mat4 sunlightA, sunlightB;
@@ -232,13 +232,13 @@ void main() {
         vec2 shifted=rect.xy+floor((p-patchOffset.xy)*.25);
         p=rect.xy+floor(p*.25);
         if(all(greaterThanEqual(shifted,rect.xy)) && all(lessThan(shifted,rect.zw)) &&
-           field(shifted,0.0).w==4.0)p=shifted;
-        else if(field(p,0.0).w==4.0)p.y+=dims.z-rect.y;
+           field(shifted,0.0).w==rxPatch)p=shifted;
+        else if(field(p,0.0).w==rxPatch)p.y+=dims.z-rect.y;
     } else if(all(greaterThanEqual(p,rect.xy)) && all(lessThan(p,rect.zw))) {
         MULT=vec4(0.0);ADD=vec4(0.0);return;
     }
     vec4 pos=field(p,0.0), ink=field(p,3.0), glow=field(p,4.0);
-    if(pos.w==0.0) {
+    if(pos.w==rxEmpty) {
         // No receiver in the cutaway outside a room.
         MULT=vec4(inspectAO!=0 || inspectLight>=4 || (inspectLight==0 && airMode==3)?vec3(0.):glow.rgb/255.0,1.0);
         ADD=vec4(0.0);
@@ -246,7 +246,7 @@ void main() {
     }
     vec4 normal=field(p,1.0),face=field(p,2.0);
     vec3 n=normal.xyz;
-    bool actor=pos.w>=3.0, cliff=pos.w==2.0;
+    bool actor=movingReceiver(pos.w), cliff=pos.w==rxCliff;
     vec3 units=vec3(1.0,1.0,params.x);
     vec3 point=pos.xyz;
     if(probeGrid.z>0.) {
@@ -317,7 +317,7 @@ void main() {
         if(inspectLight==5)result=vec3(clamp(.16+point.z*params.x/128.,0.,1.));
         if(inspectLight==6) {
             vec3 reflection=mod(floor(max(0.,-ink.w-1.)/vec3(1.,256.,65536.)),256.);
-            result=(field(p,5.).rgb*sunlightMask+(pos.w==1.5?reflection:vec3(0.)))/255.;
+            result=(field(p,5.).rgb*sunlightMask+(pos.w==rxWater?reflection:vec3(0.)))/255.;
         }
         MULT=preview!=0?vec4(result,1.):vec4(0.,0.,0.,1.);
         ADD=vec4(result,1.);
@@ -588,7 +588,7 @@ void main() {
     // Metering happens after the live blend. Roll off bright stone and
     // ice here, while the light still has its full range, so multiple
     // lamps cannot erase their texture before the meter sees the room.
-    if(underground!=0 && !actor && pos.w!=1.5 && inspectLight==0) {
+    if(underground!=0 && !actor && pos.w!=rxWater && inspectLight==0) {
         vec3 art=preview!=0?ink.rgb:mod(floor(max(0.,-glow.w)/vec3(1.,256.,65536.)),256.);
         vec3 lit=(factor*art+extra)/255.;
         float peak=max(lit.r,max(lit.g,lit.b));
@@ -608,7 +608,7 @@ void main() {
     shine+=extra+diffuse*(actor?0.0:params.y*24.0);
     // Meter bright window receivers including the glass itself before the
     // live blend clips them. Orbit has already multiplied in the art.
-    if(windowRoom!=0 && !actor && pos.w!=1.5 && inspectLight==0) {
+    if(windowRoom!=0 && !actor && pos.w!=rxWater && inspectLight==0) {
         vec3 art=preview!=0?vec3(1.):mod(floor(max(0.,-glow.w)/vec3(1.,256.,65536.)),256.);
         vec3 lit=(factor*art+shine)/255.;
         float peak=max(lit.r,max(lit.g,lit.b));
@@ -618,11 +618,11 @@ void main() {
         shine*=response;
     }
     }
-    if(pos.w>2. && pos.w<=2.5 && inspectLight==0) {
+    float through=roofTransmission(pos.w);
+    if(through>0. && inspectLight==0) {
         // Stardew already blended the two layers. Transmit the daylight
         // at the ground behind the roof instead of projecting opaque roof
         // highlights, normals and shadows onto that entire native blend.
-        float through=2.*(pos.w-2.);
         vec3 base=point-vec3(0.,1.,1.)*field(p,5.).w;
         vec3 sun=beam*max(0.,sunDir.z);
         if(occlude!=0 && dot(sun,sun)>0.) {
@@ -636,7 +636,7 @@ void main() {
     }
     // The exterior has already been shaded in Farm coordinates. It is a
     // view through the glass, never a light on the room's sender chart.
-    if(pos.w==1.25 && inspectLight==0) {
+    if(pos.w==rxWindow && inspectLight==0) {
         factor=vec3(0.);
         shine=glow.rgb;
     }

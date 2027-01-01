@@ -264,8 +264,7 @@ internal sealed partial class Lighting
             contact+=calibration.Stored(calibration.Normal(surface)*bias);
             float visible=maps?.Lamp(contact)==true?0:1;
             if(!live)shadow[i]=Max(shadow[i],(1-visible)*fall);
-            var m=map.Materials[i];
-            float metal=m.Metal*o.Metal, rough=Math.Clamp(m.Rough+(m.Metal>.1f?o.Roughness:0),.06f,1);
+            var (metal,rough)=map.Materials[i].Adjust(o);
             float energy=visible*(mounted?CaveLantern.Energy(d2,-ray):torch?TorchEnergy(d2):LanternEnergy(d2,fall));
             float spec=MetalSpecular(normal,l,calibration.Eye,metal,rough,nl);
             float halo=cliff?0:Max(0,1-((x-px)*(x-px)+(y-py)*(y-py))/(torch?145f:92f));
@@ -859,8 +858,9 @@ internal sealed partial class Lighting
                         factor+=tint*light;
                         if(handle && nl>0)
                         {
+                            var metal=Material.Handle.Adjust(o);
                             float spec=MetalSpecular(normal,physicalRay/Sqrt(Max(.001f,d2)),calibration.Eye,
-                                .86f*o.Metal,.24f+o.Roughness,nl);
+                                metal.Metal,metal.Rough,nl);
                             glow=tint*(128*spec*energy);
                         }
                     }
@@ -988,8 +988,8 @@ internal sealed partial class Lighting
                 Layer.Normals => Scene.EncodeNormal(calibration.Normal(map.Normal[i])),
                 Layer.Geometry=>map.Review(i,DisplayMode.Geometry),
                 Layer.SurfaceNormals=>map.Review(i,DisplayMode.SurfaceNormals),
-                Layer.Metalness => new(255*m.Metal*o.Metal),
-                Layer.Roughness => new(255*Sat(m.Rough+(m.Metal>.1f?o.Roughness:0))),
+                Layer.Metalness => new(255*m.Adjust(o).Metal),
+                Layer.Roughness => new(255*Sat(m.Adjust(o).Rough)),
                 Layer.Shadows => Vector3.Lerp(new(231,205,165),new(28,26,55),Max(fixedShade[i],shade[i])),
                 Layer.Bounce => baseColor*.095f+(fixedBounce[i]+reflected[i])*2,
                 _ => baseColor*ambient+sky+direct[i]+fixedLight[i]+(reflected[i]+fixedBounce[i])*(baseColor/240+new Vector3(.4f))
