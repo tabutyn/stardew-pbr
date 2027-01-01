@@ -58,6 +58,7 @@ internal sealed unsafe partial class ShadowDevice
     void ReleaseVolume()
     {
         StopGridTimer();
+        if(staging!=0){uint id=staging;delete(1,&id);staging=0;stagingPeak=0;}
         foreach(var map in VolumeMaps())DiscardImage(map);
         if(volumeProgram!=0)((delegate* unmanaged<uint,void>)gl.Get("DeleteProgram"))(volumeProgram);
         volumeProgram=0;
@@ -111,7 +112,7 @@ internal sealed unsafe partial class ShadowDevice
         gatheredLayout=-1;gatheredCycle=-1;
         gridEpoch++;VolumeGpuMs=null;VolumeCycleMs=null;
     }
-    void MeasureVolume()=>VolumeBytes=VolumeMaps().Sum(m=>(long)m.W*m.H*(m.Scalar?4:m.Half?8:16));
+    void MeasureVolume()=>VolumeBytes=stagingPeak+VolumeMaps().Sum(m=>(long)m.W*m.H*(m.Scalar?4:m.Half?8:16));
 
     void VolumeDraw(int step,int w,int h,Image output)
     {

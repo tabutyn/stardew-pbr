@@ -207,7 +207,7 @@ internal sealed unsafe partial class ShadowDevice
     internal int SurfaceCount=>contacts?.ActiveCount??0;
     internal int FarmerSamples=>contacts?.Farmers??0;
     internal long SurfaceCpuBytes=>contacts?.Storage??0;
-    internal long SurfaceGpuBytes=>SurfaceMaps().Sum(m=>(long)m.W*m.H*(m.Scalar?4:m.Half?8:16));
+    internal long SurfaceGpuBytes=>stagingPeak+SurfaceMaps().Sum(m=>(long)m.W*m.H*(m.Scalar?4:m.Half?8:16));
     IEnumerable<Image> SurfaceMaps()
     {
         yield return panelList;yield return areaSites;
@@ -241,9 +241,18 @@ internal sealed unsafe partial class ShadowDevice
     int Capacity(int need,int previous,int block,bool wide,bool same)
     {
         if(same && previous>=need)return previous;
-        int extra=wide && GridBudget>(512L<<20)?Math.Min(need/5,block*18):0;
+        int extra=0;
+        if(wide && GridBudget>(512L<<20))
+        {
+            // For a large streaming window allow for a quarter-step zoom out
+            // on a roomy device. Bound extra space for either staging sheet.
+            extra=GridBudget>(1536L<<20)?Math.Min(need/2,block*56):Math.Min(need/5,block*18);
+        }
         return Math.Max(need,Math.Min(TextureLimit,(need+extra+block-1)/block*block));
     }
+    const uint UnpackBuffer=0x88EC;
+    uint staging;
+    int stagingPeak;
     void UploadSheet(ProbeSolids map,SurfaceSheet sheet)
     {
         if(sheet.Revision==geometryRevision)return;
@@ -254,6 +263,30 @@ internal sealed unsafe partial class ShadowDevice
         bool full=!same || sheet.Epoch<map.Layout;
         if(full)sheet.Source=new(map);
         var send=(delegate* unmanaged<uint,int,int,int,int,int,uint,uint,void*,void>)gl.Get("TexSubImage2D");
+        // Stream dirty runs in chunks so a small edit never synchronizes the
+        // CPU against the driver's copy of the entire surface atlas.
+        void Transfer(int first,int end,int w,uint format,int stride,void* start)
+        {
+            if(!paged)send(Texture,0,0,first,w,end-first,format,Float,start);
+            else
+            {
+                if(staging==0){uint id;generate(1,&id);staging=id;}
+                bind(UnpackBuffer,staging);
+                try
+                {
+                    int step=(4<<20)/stride;
+                    for(int y=first;y<end;y+=step)
+                    {
+                        int n=Math.Min(end-y,step);
+                        stagingPeak=Math.Max(stagingPeak,n*stride);
+                        upload(UnpackBuffer,n*stride,(byte*)start+(y-first)*stride,0x88E0);
+                        send(Texture,0,0,y,w,n,format,Float,null);
+                    }
+                }
+                finally {bind(UnpackBuffer,0);}
+            }
+            SurfaceTransferBytes+=(long)stride*(end-first);
+        }
         var solids=sheet.Solids;
         Unit(0);
         int h=map.GridRows;
@@ -266,14 +299,14 @@ internal sealed unsafe partial class ShadowDevice
                 if(!replace && !map.NewerRow(row,sheet.Epoch)){row++;continue;}
                 int first=row++;
                 while(row<h && (replace || map.NewerRow(row,sheet.Epoch)))row++;
-                send(Texture,0,0,first,solids.W,row-first,0x1903,Float,src+first*solids.W);
-                SurfaceTransferBytes+=4L*solids.W*(row-first);
+                Transfer(first,row,solids.W,0x1903,4*solids.W,src+first*solids.W);
             }
         }
         int rows=Capacity(map.Rows,sheet.Paint.H,16,paged,same);
         // When a solve alternates sheets, reuse the larger allocation on
         // this map. Never oscillate the shared direct and incident buffers.
-        if(same && pinned!=null)rows=Math.Max(rows,pinned.Paint.H);
+        if(same)rows=Math.Max(rows,baseSites.H);
+        if(pinned!=null)rows=Math.Max(rows,pinned.Paint.H);
         bool paintAll=full || sheet.Paint.H!=rows;
         Allocate(sheet.Paint,4*ProbeSolids.Row,rows,false);
         fixed(Vector4* src=map.PaintData)
@@ -283,8 +316,7 @@ internal sealed unsafe partial class ShadowDevice
                 if(!paintAll && !map.NewerPaint(row,sheet.Epoch)){row++;continue;}
                 int first=row++;
                 while(row<map.Rows && (paintAll || map.NewerPaint(row,sheet.Epoch)))row++;
-                send(Texture,0,0,first,sheet.Paint.W,row-first,RGBA,Float,src+first*sheet.Paint.W);
-                SurfaceTransferBytes+=16L*sheet.Paint.W*(row-first);
+                Transfer(first,row,sheet.Paint.W,RGBA,16*sheet.Paint.W,src+first*sheet.Paint.W);
             }
         }
         Allocate(baseSites,2*ProbeSolids.Row,rows,false);
