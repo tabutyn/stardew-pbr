@@ -24,7 +24,10 @@ The installed scan considered 259 layouts and studied 29,785 frames with zero un
 
 The scanner checked 5,819 joints, 332 wallpaper seats, 737,615 layered wall pixels, 878,150 cap pixels and 73,062 textured return triangles. It checked 123 partition floor tiles and 39 exposed floor strips. The base FarmHouse has 480 visible floor pixels beneath its ten wall feet.
 
-All 1,167 registered placements passed the sampled clearance checks against walls and each other. The strict silhouette check covered 788 rigid placements, including 52 translated for clearance. The scan also checked 542,834 painted contacts on 821 connected fixtures and 52,261 source colors on 28 layered fixtures. These groups overlap. The Release suite passed 3,560 checks in 101 suites. The Apple M4 GPU run passed 239 checks.
+All 1,167 registered placements passed the sampled clearance checks against walls and each other. The strict silhouette check covered 788 rigid placements, including 52 translated for clearance. The scan also checked 542,834 painted contacts on 821 connected fixtures and 52,261 source colors on 28 layered fixtures. These groups overlap.
+
+The separate projection report found 1,003 exact physical outlines and 164 differences across 40 inputs. No FarmHouse or IslandFarmHouse drawing appeared in the difference list. The largest extra areas were the tank in CommunityCenter_Refurbished and the canvas in Island_FieldOffice. Compare their visible edges with their hidden supports and transparent panes before changing the models.
+The Release suite passed 3,560 checks in 101 suites. The Apple M4 GPU run passed 239 checks.
 
 ## Remaining review
 
