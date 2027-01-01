@@ -317,6 +317,9 @@ internal static class ProbeChecks
             "camera ring scrolls both axes and preserves actor patch addresses without copying receiver records");
         var aGrid=new ProbeLattice(192,192,0,72,1,true,ProbeQuality.Adaptive);
         var bGrid=new ProbeLattice(192,192,0,72,1,true,ProbeQuality.Adaptive).At(43,21);
+        check(ShadowDevice.ReachesChange(new(10,10,90),-14,new(22,10,0),new(28,12,1)) &&
+            !ShadowDevice.ReachesChange(new(10,10,0),14,new(26,26,0),new(30,30,1)),
+            "swept casters invalidate nearby point and pickup lights but retain distant lights");
         check(ShadowDevice.ReturnStage(false,false)==0 && ShadowDevice.ReturnStage(false,true)==12 &&
             ShadowDevice.ReturnStage(true,false)==13 && ShadowDevice.ReturnStage(true,true)==14,
             "local, edited and overlapping surface rows use one schedule");
