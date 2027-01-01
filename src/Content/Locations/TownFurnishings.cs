@@ -455,6 +455,15 @@ internal static class RoomFinish
                 if(!front && x is >=5 and <=26 && d>=4 && z<24)
                     return Ink(12+d%8,Math.Clamp(67-z,50,63));
                 return 0;
+            case Design.RoomLongTuftedSofa:
+            case Design.RoomTuftedSofa:
+                if(z<3)return Ink(x<16?10:art.Width-10,29);
+                if(x<9 || x>art.Width-9)
+                    return Ink(x<9?Math.Clamp(x,3,8):Math.Clamp(x,art.Width-8,art.Width-3),
+                        Math.Clamp(21-d,11,20));
+                if(normal.Y<-.5f || d>=12)return Ink(Math.Clamp(x,10,art.Width-10),Math.Clamp(19-z,5,16));
+                if(top)return Ink(x,Math.Clamp(25-d,17,24));
+                return 0;
             case Design.RoomRedSettee:
             case Design.RoomCharcoalSettee:
                 bool reverse=design==Design.RoomCharcoalSettee;

@@ -74,6 +74,42 @@ internal sealed partial class Builder
 
     // Both drawings look across the seat, with the arm rolls at
     // different depths. The outer back sweeps up behind the piping.
+    // A repeat adds a seat between the same two rounded ends.
+    // The buttons and stitching stay in the original seat panels.
+    void TuftedSofa(int width)
+    {
+        int span=width+1;
+        foreach(int x in new[]{9,span-12})
+        {
+            Box(x,x+3,2,5,0,4);
+            Box(x,x+3,11,14,0,4);
+        }
+        Box(8,span-8,1,14,3,6);
+        Roof(10,14,5,(8,11),(9,12.75f),(12,13.5f),(16,14.625f),(span-16,14.625f),
+            (span-12,13.5f),(span-9,12.75f),(span-8,11));
+        int count=width/16;
+        float pitch=(span-18f)/count;
+        for(int i=0;i<count;i++)
+        {
+            float x=9+pitch*i,end=x+pitch;
+            Roof(1.25f,11,6,(x,7),(x+1,7.875f),(end-1,7.875f),(end,7));
+            Roof(9,15,7,(x,11.875f),(x+1,12),(x+3,i==0?12.5f:i==count-1?13:14),
+                (end-3,i==count-1?12.5f:i==0?13:14),(end-1,12),(end,11.875f));
+        }
+        void Arm(bool reverse)
+        {
+            float U(float x)=>reverse?span-x:x;
+            var section=new (float X,float Z)[]{(1,10),(2,11),(3,11.75f),(5,12),(7,11.5f),(9,11),(10,10)};
+            var lower=new (float X,float Z)[]{(1,8),(2,7.5f),(3,7),(5,6.75f),(7,4.5f),(9,3),(10,3)};
+            var hull=section.Select(k=>(U(k.X),k.Z)).ToArray();
+            if(reverse){Array.Reverse(hull);Array.Reverse(lower);}
+            Extrude(1,14,3,0,hull,frontAt:x=>U(x)<2?2.75f:U(x)<3?1.75f:1,
+                backAt:x=>U(x) switch {1=>4,2=>6,3=>8.75f,5=>10.5f,7=>13,_=>14},underside:lower);
+        }
+        Arm(false);
+        Arm(true);
+    }
+
     void RolledSettee(bool mirror)
     {
         int start=faces.Count;

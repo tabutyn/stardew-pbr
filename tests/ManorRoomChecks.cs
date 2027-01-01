@@ -104,6 +104,17 @@ internal static class ManorRoomChecks
             reversed.Hit(3,26,out float opposite,out _) && opposite==spine &&
             bench.BlocksColumn(4,22,0,2) && !bench.BlocksColumn(15,22,0,2),
             "each settee keeps its high side back, rolled arms and open space between the feet");
+        var sofas=Builder.Stamps[new("towninterior",32,556)].ToArray();
+        check(sofas.Length==2 && sofas.All(t=>t.Stamp(t.Width/16-1,1)==590 && t.Stamp(t.Width/16-2,0)==557),
+            "the repeated seat belongs between the left and right end panels");
+        foreach(var t in sofas)
+        {
+            var sofa=Builder.Make(t.Id,t.Width,t.Height,t.Depth);
+            check(Area(sofa)==(t.Width==48?1005:1405) && sofa.Hit(10,29,out _,out _) &&
+                !sofa.Hit(12,28,out _,out _) && sofa.Column(t.Width/2,3)>14 &&
+                sofa.Column(t.Width/2,10)<8 && sofa.Column(4,10)>10,
+                "both lengths of tufted seating have turned arms, a raised back and short feet");
+        }
         var foliage=Builder.Make(Design.RoomBroadleaf,16,32,14);
         var spear=Builder.Make(Design.RoomSpearleaf,16,32,14);
         var rubber=Builder.Make(Design.RoomRubberPlant,16,32,14);

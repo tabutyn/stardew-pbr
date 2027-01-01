@@ -143,6 +143,9 @@ internal sealed partial class Builder
         Manor(Design.MapManorLost,16,48,16),
         Manor(Design.MapManorBed,32,64,34),
         Town(Design.RoomRedSettee,554,2,3,24,b=>b.RolledSettee(false)) with {Freestanding=true},
+        Town(Design.RoomTuftedSofa,556,3,2,16,b=>b.TuftedSofa(48)) with {Freestanding=true},
+        Town(Design.RoomLongTuftedSofa,556,4,2,16,b=>b.TuftedSofa(64)) with
+            {Pattern=new[]{556,557,557,558,588,589,589,590},Freestanding=true},
         Town(Design.RoomCharcoalSettee,718,2,3,24,b=>b.RolledSettee(true)) with {Freestanding=true},
         Town(Design.RoomBroadleaf,331,1,2,14,b=>b.Broadleaf()) with {Freestanding=true},
         Town(Design.RoomSpearleaf,369,1,2,14,b=>b.Spearleaf()) with {Freestanding=true},
