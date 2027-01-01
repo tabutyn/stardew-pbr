@@ -4,85 +4,97 @@ namespace StardewPBR;
 
 internal sealed partial class Builder
 {
-    // All four bases share a 14-pixel work surface. In the drawing the
-    // two rows below the handles are the kickboard and its shadow.
+    // The rear edge starts at row 5. With the base against the
+    // wall one tile back, that leaves eleven pixels of rise. The
+    // front three pixels of the slab are the finished wooden lip.
+    const int Worktop=11;
     void Cooktop(Design design)
     {
         bool oven=design==Design.RoomRange;
-        Box(0,16,2,16,0,2);
-        Box(0,16,1,16,2,12);
+        Box(0,16,0,16,0,1);
+        Box(0,16,1,16,1,10);
         if(design==Design.RoomDrawers)
         {
-            foreach(int z in new[]{2,7})
+            foreach(int z in new[]{1,5})
             {
-                Box(1,15,.5f,1,z,z+4);
+                Box(1,15,.5f,1,z,z+3.875f);
                 Box(5,11,0,.5f,z+2,z+3);
             }
         }
         else
         {
-            Box(1,15,.5f,1,2,11);
+            Box(1,15,.5f,1,1,9);
             if(oven)
             {
-                Box(3,13,0,.5f,3,7);
-                Box(2,14,0,.5f,9,10);
+                Box(3,13,0,.5f,2,6);
+                Box(2,14,0,.5f,7,8);
             }
-            else Box(11,12,0,.5f,4,8);
+            else Box(11,12,0,.5f,3,7);
         }
         if(design==Design.RoomSink)
         {
-            // Basin, rim, twin taps, gooseneck and the bottom course of
-            // the wall cabinet printed above the sink on this drawing.
-            Box(0,2,0,16,12,14);
-            Box(14,16,0,16,12,14);
-            Box(2,14,0,2,12,14);
-            Box(2,14,9,16,12,14);
-            Box(2,14,2,9,12,12.25f);
-            foreach(int x in new[]{4,10})Box(x,x+2,10,12,14,16);
-            Box(7,9,10,11,14,18);
-            Box(7,9,7,10,17,18);
-            Box(7,9,7,8,16,17);
+            // The basin is cut into the worktop. The upper cabinet
+            // has a stepped sill above the two clear corner pixels.
+            Box(0,2,0,15,10,Worktop);
+            Box(14,16,0,16,10,Worktop);
+            Box(2,14,0,2,10,Worktop);
+            Box(2,14,9,16,10,Worktop);
+            Box(2,14,2,9,10,10.125f);
+            foreach(int x in new[]{4,10})Box(x,x+2,10,12,Worktop,13);
+            Box(7,9,10,11,Worktop,15);
+            Box(7,9,7,10,14,15);
+            Box(7,9,7,8,13,14);
             Box(0,16,10,16,21,32);
-            Box(0,16,9,16,20,21);
-            foreach(int x in new[]{0,8})Box(x,x+8,9,10,21,36);
+            Box(0,1,8,16,20,21);
+            Box(1,2,7,16,20,21);
+            Box(2,16,6,16,20,21);
+            foreach(int x in new[]{0,8})Box(x+.0625f,x+7.9375f,9,10,21,36);
             foreach(int x in new[]{5,10})Box(x,x+1,8,9,26,30);
-            Box(0,16,9,12,32,36);
+            Box(0,16,10,12,32,36);
             return;
         }
-        Box(0,16,0,16,12,14);
+        if(design==Design.RoomCupboard)
+        {
+            Box(0,16,0,15,10,Worktop);
+            Box(1,16,15,16,10,Worktop);
+        }
+        else Box(0,16,0,16,10,Worktop);
         if(oven)
         {
-            // Paired iron grates and the raised back row of knobs.
             foreach(int x in new[]{4,12})
-            foreach(int d in new[]{4,9})
+            foreach(int d in new[]{5,10})
             {
-                Turn(x,d,2.6f,2.2f,12,(14,.92f),(14.5f,1),(14.5f,.54f),(14.25f,.54f));
-                Box(x-3,x+3,d-.5f,d+.5f,14.5f,15);
+                Turn(x,d,2.6f,2.2f,12,(11,.92f),(11.5f,1),(11.5f,.54f),(11.25f,.54f));
+                Box(x-3,x+3,d-.5f,d+.5f,11.5f,12);
             }
-            Box(0,16,12,14,14,16);
-            foreach(int x in new[]{3,6,9,12})Box(x,x+1,11,12,14,15);
+            Box(0,16,14,16,11,12);
+            foreach(int x in new[]{3,6,9,12})Box(x,x+1,13,14,11,12);
         }
         if(design==Design.RoomDrawers)
         {
-            Box(2,14,3,10,14,15);
-            Box(2,14,9,10,15,16);
-            foreach(int x in new[]{2,13})Box(x,x+1,3,9,15,16);
-            foreach(int x in new[]{6,8,10})Turn(x,7,1,1,8,(15,.7f),(16,1),(17,.64f));
+            Box(2,14,4,11,11,12);
+            Box(2,14,10,11,12,13);
+            foreach(int x in new[]{2,13})Box(x,x+1,4,10,12,13);
+            foreach(int x in new[]{6,8,10})Turn(x,8,1,1,8,(12,.7f),(13,1),(14,.64f));
         }
     }
 
     void EnamelFridge()
     {
-        Box(1,15,2,16,0,1);
-        Box(0,16,2,16,1,28);
+        Box(0,13,0,16,0,1);
+        Box(13,15,1,16,0,1);
+        Box(0,16,2,16,1,18);
+        Box(0,15,2,16,18,28);
+        Box(15,16,2,6,18,28);
         Box(0,16,1,2,1,13);
         Box(0,16,1,2,14,28);
         foreach(int z in new[]{9,17})Box(13,14,0,1,z,z+4);
-        // The neck stands in front of a smaller, recessed upper shelf.
+        // The bottle stands in the recess below the stepped header.
         Turn(6,5,1.6f,1.6f,10,(28,.9f),(29,1),(32,1),(33,.5f),(35,.5f));
-        Box(0,15,14,16,28,32);
-        Box(0,15,9,14,28,31);
-        Box(0,15,9,12,31,36);
+        Box(0,15,9,16,28,30);
+        Box(0,14,11,16,30,31);
+        Box(0,12,11,16,31,32);
+        Box(0,15,9,11,30,35);
         Box(1,14,8,9,30,34);
     }
 
@@ -116,10 +128,13 @@ internal sealed partial class Builder
     {
         // The china rack has clear margins on all four sides. Its two
         // shelves are open in front, with a thin liner behind the dishes.
-        Box(4,28,7,8,0,20);
-        foreach(int x in new[]{4,26})Box(x,x+2,3,7,0,20);
-        foreach(int z in new[]{0,10})Box(6,26,3,7,z,z+1);
-        Box(4,28,3,7,18,20);
+        Box(5,28,7,8,1,20);
+        Box(4,6,3,7,1,20);
+        Box(26,29,3,7,1,20);
+        foreach(int x in new[]{4,28})Box(x,x+1,7,8,1,19);
+        Box(5,28,3,8,0,1);
+        Box(6,26,3,7,10,11);
+        Box(6,26,3,7,18,20);
         foreach(var (x,z) in new[]{(11,1),(21,11)})
         {
             for(int i=0;i<3;i++)
@@ -132,16 +147,24 @@ internal sealed partial class Builder
 
     void CounterTins()
     {
-        foreach(var (x,d,h) in new[]{(5,8,5),(10,4,6)})
+        // The front tin sits three pixels nearer. Both have a
+        // rolled lip and a narrower, rounded foot.
+        foreach(var (x,d) in new[]{(4.5f,7.125f),(10.5f,4.125f)})
         {
-            Turn(x,d,3.5f,3.1f,12,(0,.78f),(1,1),(h,1),(h+.75f,.87f),(h+.75f,.5f),(h,.5f));
+            Vase(new VesselCourse[]{
+                new(0,x,2.75f,d,3),new(1,x,3.5f,d,3.25f,2.35f),new(5.5f,x,3.5f,d,3),
+                new(5.5f,x,3.625f,d,3.125f),new(6,x,3.625f,d,3.125f,2.5f),
+                new(6,x,2.5f,d,2.25f),new(5.625f,x,2.5f,d,2.25f)},5,16);
         }
     }
 
     void SupperPlate()
     {
-        Turn(8,7,6.4f,5,16,(0,.62f),(1,1),(1.5f,1),(1.5f,.79f),(1,.65f));
-        Turn(8,7,4.2f,2.8f,12,(1,.9f),(1.75f,1),(2.5f,.8f));
+        Vase(new VesselCourse[]{
+            new(0,8.5f,4,6.5f,3),new(.75f,8.5f,6.5f,6.5f,5.25f),
+            new(1.25f,8.5f,6.5f,6.5f,5.25f),new(1.25f,8.5f,5,6.5f,4.25f),
+            new(1,8.5f,4.25f,6.5f,3)},3,24);
+        Turn(8.5f,6.5f,4.2f,2.8f,12,(1,.9f),(1.75f,1),(2.5f,.8f));
     }
 
     void CoffeeCup()
@@ -311,9 +334,11 @@ internal sealed partial class Builder
     void Nightstand()
     {
         foreach(int x in new[]{1,13})
-        foreach(int d in new[]{1,9})Box(x,x+2,d,d+2,0,5);
-        Box(0,16,1,12,5,11);
-        Box(1,15,.5f,1,6,10);
+        foreach(int d in new[]{1,9})Box(x==1?1:12,x==1?4:15,d,d+2,0,4);
+        Box(1,15,0,12,4,5);
+        Box(0,16,.875f,12,5,11);
+        Box(0,16,0,.875f,5,6);
+        Box(1,15,.5f,.875f,6,10);
         Box(7,9,0,.5f,7,9);
         Box(0,16,0,11,11,12);
     }
@@ -440,21 +465,35 @@ internal static class RoomFinish
                     if(front && d<=9)return 0;
                     return Ink(d>13?1:3,7);
                 }
-                if(z>=14 && x is >1 and <14)return Ink(top?4:6,23);
-                if(top && x is >1 and <14 && d>=10)return Ink(1,23);
-                if(z>12 && !front && !top && x is >1 and <14)return Ink(8,22);
+                if(point.Z>11.125f)return Ink(x is 7 or 8?7:6,top?22:23);
+                if(point.Z>=10 && x is >1 and <14)
+                {
+                    if(d is >=2 and <9)return Ink(Math.Clamp(x,3,12),top?30-(d-2):27);
+                    return Ink(x,d<2?31:22);
+                }
                 goto case Design.RoomCupboard;
             case Design.RoomCupboard:
             case Design.RoomDrawers:
-                if(front || top && d<12 || z>14)return 0;
-                if(top && z>=13 && design!=Design.RoomSink)return Ink(x%6==0?6:3,d==12 && design==Design.RoomCupboard?11:6);
-                return Ink(4,art.Height-(z>=11?13:9));
+                if(top && point.Z>=11.125f)return 0;
+                if(top && point.Z>=10.75f)
+                    return Ink(x,art.Height-32+Math.Clamp(17-(13*d)/16,6,17));
+                if(front && d<2)return Ink(x,art.Height-1-(14*z)/11);
+                return Ink(4,art.Height-(z>=9?13:9));
             case Design.RoomNightstand:
                 if(front || top)return 0;
                 return Ink(d<2?0:4,z>=10?18:22);
             case Design.RoomRange:
-                if(front || top && d<=12)return 0;
+                if(top && point.Z>10.75f)return Ink(x,Math.Clamp(17-(13*d)/16,4,17));
+                if(front && d<2)return Ink(x,art.Height-1-(14*z)/11);
                 return Ink(d>13?3:2,20);
+            case Design.RoomCanisters:
+                int center=x<7?4:10;
+                int lid=center==4?1:4;
+                if(top)return Ink(Math.Clamp(x,center-2,center+2),lid);
+                return Ink(Math.Clamp(x,center-2,center+2),z==0?lid+9:lid+8-z);
+            case Design.RoomPlate:
+                if(point.Z>1.26f)return Ink(Math.Clamp(x,5,10),Math.Clamp(9-d/2,5,9));
+                return Ink(8,top?3:z>=1?11:13);
             case Design.RoomWasteBin:
                 if(point.Z>=8.96f)return Ink(8,d<7?21:13);
                 if(normal.X*(point.X-8)-normal.Y*(d-7)<0 || top && z<2)return Ink(8,z>4?16:19);

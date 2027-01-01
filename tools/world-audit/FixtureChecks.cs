@@ -53,7 +53,9 @@ internal static class FixtureChecks
     }
 
     static bool RigidOutline(Design id)=>Builder.Room(id)?.Freestanding==true ||
-        id is Design.RoomBlueSetting or Design.RoomRoseSetting or Design.RoomBlueRoll or Design.RoomRoseRoll or
+        id is Design.RoomCupboard or Design.RoomDrawers or Design.RoomRange or Design.RoomSink or
+            Design.RoomFridge or Design.RoomDishRack or Design.RoomNightstand or Design.RoomPlate or
+            Design.RoomCanisters or Design.RoomBlueSetting or Design.RoomRoseSetting or Design.RoomBlueRoll or Design.RoomRoseRoll or
             Design.RoomServingBowl or Design.RoomMug or Design.RoomRedPlanter or Design.RoomFlask;
 
     static bool Exact(Design id)=>Builder.Room(id)?.Mounted==true ||

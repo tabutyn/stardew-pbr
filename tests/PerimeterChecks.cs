@@ -258,6 +258,18 @@ internal static class PerimeterChecks
         var panel=new RoomPiece(RoomSprite.Get(key),5,3,"Back",new IndoorWall.Span(80,48,96,64));
         var plan=new RoomClearance(new[]{panel});
         var model=Builder.Make(Design.RoomDrawers,16,32,16);
+        var cabinet=Builder.Make(Design.RoomCupboard,16,32,16);
+        var sink=Builder.Make(Design.RoomSink,16,48,16);
+        var rack=Builder.Make(Design.RoomDishRack,32,32,8);
+        check(!cabinet.Hit(0,5,out _,out _) && cabinet.Hit(1,5,out _,out _) &&
+            cabinet.Hit(0,31,out _,out _) && cabinet.Column(8,0)==Builder.Room(Design.RoomCupboard)!.Surface &&
+            model.Column(8,0)==Builder.Room(Design.RoomDrawers)!.Surface &&
+            !sink.Hit(0,20,out _,out _) && sink.Hit(1,20,out _,out _) &&
+            !sink.Hit(1,21,out _,out _) && sink.Hit(2,21,out _,out _),
+            "cupboards align to the measured work surface, base and two steps of the sink cabinet");
+        check(!rack.Hit(28,4,out _,out _) && rack.Hit(28,5,out _,out _) && rack.Hit(28,27,out _,out _) &&
+            !rack.Hit(28,28,out _,out _) && rack.Hit(27,28,out _,out _),
+            "the dish rack keeps its right rail with both corners cut back");
         Structure Fit(int x,int toe,MapWindow area)
         {
             var sprite=new Sprite(Kind.Prop,x-area.X,toe-32-area.Y,16,32,Design:Design.RoomDrawers);
@@ -272,7 +284,7 @@ internal static class PerimeterChecks
         var clipped=Fit(80,76,new(80,64,16,12));
         check(full.RearDepth==12 && full.Faces==model.Faces && full.WorldFaces.SequenceEqual(clipped.WorldFaces) &&
             full.WorldFaces.All(t=>t.A.Y>=-12 && t.A.Y<=0 && Math.Abs(t.Normal.Length()-1)<.0001f) &&
-            full.Column(8,0)==14 && full.Underside(8,0)==0,
+            full.Column(8,0)==11 && full.Underside(8,0)==0,
             "drawers meet their wall with the same floor contact and native paint even if the header is outside the crop");
         check(Fit(80,80,new(0,0,128,96))==model && Fit(96,76,new(0,0,128,96))==model &&
             model.RearDepth==16,"a neighboring fitting and an exact fit retain the unchanged source solid");

@@ -168,6 +168,14 @@ internal sealed class RoomClearance
         }
         if(limit==back && stop==front && minX==leftEdge && maxX==rightEdge)return p;
 
+        // A loose object at the back of a work surface can slide
+        // towards the room. Keep its footprint, rim and handle intact.
+        if(Builder.Room(p.Art.Design)?.Tabletop==true)
+        {
+            int shift=limit>back?(int)MathF.Ceiling(limit-back):(int)MathF.Floor(stop-front);
+            return Transform(p,mesh,1,1,0,shift);
+        }
+
         // Preserve the toe wherever a return leaves enough depth for the
         // cabinet. A bevel across most of the footprint needs a rigid move
         // away from the corner. Never lift the feet to make space.
