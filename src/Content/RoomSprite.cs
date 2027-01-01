@@ -24,12 +24,14 @@ internal sealed class RoomSprite
     // of these same triangles, cached for the CPU contact/lighting API.
     internal readonly Facet[] Faces;
     internal readonly int Inset;
-    internal readonly bool Overlay,Glazed;
+    internal readonly bool Overlay,Glazed,Full;
     readonly Lazy<Structure> vertical;
     internal Structure Upright=>vertical.Value;
     internal RoomSprite(RoomKey key,Facet[] faces,int inset,bool overlay)
     {
         Key=key;Faces=faces;Inset=inset;Overlay=overlay;
+        Full=faces.Length==2 && faces[0].A==new Vector3(0,-16,0) &&
+            faces[0].C==new Vector3(16,0,0) && faces[1].B==new Vector3(0,0,0);
         Glazed=faces.Any(f=>!f.CastsShadow);
         vertical=new(()=>{
             Vector3 Up(Vector3 p)=>new(p.X,-inset,-p.Y-inset);

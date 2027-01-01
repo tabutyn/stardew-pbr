@@ -8,6 +8,7 @@ internal static class PerimeterChecks
     internal static void Run(Action<bool,string> check)
     {
         FixtureSeats(check);
+        SourceBorders(check);
         // A synthetic livestock room with a short stall return, a recessed
         // door and some wall paint obscured by a trough. The side trim is
         // only on Buildings. No room name or stock dimensions are required.
@@ -174,6 +175,35 @@ internal static class PerimeterChecks
             (x,y)=>y==3?2160:y<3?2159:-1,(_,_)=>false);
         check(stone.Caps[(0,5)].Trim.Height==48 && stone.Faces[(4,2)].Bottom==64,
             "the Slime Hutch derives its side and rear height from the stone wall and plinth sprites");
+    }
+
+    static void SourceBorders(Action<bool,string> check)
+    {
+        RoomKey? Border(int x,int y)=>(x,y) switch {
+            (2,1)=>new("bathhouse_tiles",15,150),
+            (3 or 4,1)=>new("bathhouse_tiles",15,151),
+            (5,1)=>new("bathhouse_tiles",15,152),
+            (2 or 5,>=2 and <=6)=>new("bathhouse_tiles",15,x==2?165:167),
+            (3,7)=>new("bathhouse_tiles",15,133),
+            (3,8)=>new("bathhouse_tiles",15,148),
+            _=>null
+        };
+        var plan=RoomBorder.Read(9,13,Border)!;
+        check(plan.Faces[(4,3)]==new IndoorWall.Span(64,32,80,80) &&
+            plan.Caps[(2,4)].Trim.Cutaway && !plan.Caps[(2,5)].Trim.Cutaway &&
+            plan.Caps[(3,8)].Trim.Timber is {Offset:48,Start:-41,Panel:true},
+            "a shifted cap, side and low sill resolve their shared course and jamb from the drawing");
+        check(plan.Caps.All(p=>p.Value.Trim.Cutaway ||
+            RoomSprite.Get(Border(p.Key.X,p.Key.Y)!.Value).Return(p.Value.Trim).WorldFaces.Length>0) &&
+            RoomBorder.Read(9,13,(x,y)=>x==3?Border(x,y):null)==null,
+            "source trim binds its own baked sockets and an isolated stamp cannot create a perimeter");
+        var cap=new RoomKey("elliotthousetiles",4,1);
+        var shadow=RoomBorder.Read(5,6,(x,y)=>y==0 && x is 1 or 2?cap:null)!;
+        var trim=shadow.Caps[(1,0)].Trim;
+        check(RoomSprite.Get(cap).Return(trim).WorldFaces.Max(f=>Math.Max(f.A.Y,Math.Max(f.B.Y,f.C.Y)))==48 &&
+            shadow.Faces[(1,3)].Bottom==64 && RoomBorder.Matte(cap,21,8,0) &&
+            !RoomBorder.Matte(new("witchhuttiles",8,1),21,8,0),
+            "the cap stops at the upright even with a one-pixel translucent shadow and colored matte");
     }
 
     static void FixtureSeats(Action<bool,string> check)

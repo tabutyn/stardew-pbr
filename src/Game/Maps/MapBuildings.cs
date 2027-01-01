@@ -23,7 +23,6 @@ internal sealed partial class MapBuildings
 
     internal bool Gorge {get;}
     internal bool MineLobby {get;}
-    internal bool HasFixtures=>sitePaint.Count!=0 || cells.Count!=0;
     internal bool Guild {get;private set;}
     internal bool FieldOffice {get;private set;}
     internal bool RailStation {get;private set;}

@@ -107,6 +107,20 @@ internal sealed partial class InteriorBuilder
             timberRim=family==RoomPerimeter.Family.Timber;
             Perimeter=RoomPerimeter.Read(family,width,height,Rim,Lower,Paper,conventional);
         }
+        RoomKey? Source(MapLayer? layer,int x,int y)
+        {
+            if(layer==null || (uint)x>=layer.LayerWidth || (uint)y>=layer.LayerHeight ||
+                layer.Tiles[x,y] is not { } tile)return null;
+            return new(IndoorWall.AtlasKey(tile.TileSheet.ImageSource),tile.TileSheet.SheetWidth,tile.TileIndex);
+        }
+        RoomKey? Edge(int x,int y)
+        {
+            foreach(var layer in rimPaint)
+                if(layer!=back && Source(layer,x,y) is { } key && RoomBorder.Find(key)!=null)return key;
+            return null;
+        }
+        bool shaped=!greenhouse && Perimeter==null;
+        if(shaped)Perimeter=RoomBorder.Read(width,height,Edge);
         // Wallpaper can be split across Back and Buildings. A native set has
         // three successive sheet rows, with the third over the floor.
         // The live decoratable areas take precedence after renovations.
@@ -161,10 +175,18 @@ internal sealed partial class InteriorBuilder
                 columns.Add(new(name,col.Key.X,col.Key.Top,bottom));
             }
         }
+        sites.RegisterFurnishings(map);
+        MapBuildings.Site? Owner(Tile? tile,int x,int y)
+        {
+            if(tile==null || tile.TileIndex<0)return null;
+            var sheet=tile.TileSheet;
+            return sites.Match(sheet.ImageSource,x,y,16*x,16*y,
+                16*(tile.TileIndex%sheet.SheetWidth),16*(tile.TileIndex/sheet.SheetWidth),16,16);
+        }
         static bool Has(Tile? t,string key)=>t!=null &&
             (t.Properties.ContainsKey(key) || t.TileIndexProperties.ContainsKey(key));
         if(infer && buildings!=null && paperSheets.Count==0 && columns.Count==0 &&
-            Perimeter?.Faces.Count is not >0 && !sites.HasFixtures && !greenhouse)
+            Perimeter?.Faces.Count is not >0 && !greenhouse)
         {
             var layout=new IndoorWall.Stamp[width,height];
             // A room mural may occupy a subrectangle of a larger atlas.
@@ -180,7 +202,11 @@ internal sealed partial class InteriorBuilder
                     origin.TileIndex%origin.TileSheet.SheetWidth+width>origin.TileSheet.SheetWidth ||
                     floorTile.TileIndex!=origin.TileIndex+y*origin.TileSheet.SheetWidth+x))muralRows=y;
                 var block=x<buildings.LayerWidth && y<buildings.LayerHeight?buildings.Tiles[x,y]:null;
-                layout[x,y]=Has(block,"Passable") || Has(block,"Action") || Has(floorTile,"TouchAction")?IndoorWall.Stamp.Opening:
+                // Only unclaimed collision stamps can establish a course.
+                // A registered shelf can sit against a real wall, but the
+                // shelf itself supplies no evidence of a wall at its toe.
+                layout[x,y]=Owner(block,x,y)!=null || Owner(floorTile,x,y)!=null ||
+                    Has(block,"Passable") || Has(block,"Action") || Has(floorTile,"TouchAction")?IndoorWall.Stamp.Opening:
                     Perimeter?.Caps.ContainsKey((x,y))==true || IndoorWall.TrimTile(Index(front,x,y))?IndoorWall.Stamp.Trim:
                     block!=null?IndoorWall.Stamp.Block:Has(floorTile,"Water")?IndoorWall.Stamp.Water:
                     floorTile!=null?IndoorWall.Stamp.Floor:IndoorWall.Stamp.Empty;
@@ -263,7 +289,7 @@ internal sealed partial class InteriorBuilder
                         layer.Tiles[x,y] is not { } tileSource)continue;
                     // Ignore fixtures layered over a rim. The coincident
                     // Buildings and Front sprite remains a single owner.
-                    bool capLayer=Index(layer,x,y)==band.Tile &&
+                    bool capLayer=shaped?layer!=back && Source(layer,x,y)==Edge(x,y):Index(layer,x,y)==band.Tile &&
                         (layer!=back || band.Tile==2 && atlas==town);
                     if(!capLayer && layer!=back && layer!=buildings)continue;
                     paints.Add(new(IndoorWall.AtlasKey(tileSource.TileSheet.ImageSource),
@@ -292,7 +318,13 @@ internal sealed partial class InteriorBuilder
             }
         }
 
-        sites.RegisterFurnishings(map);
+        // Some atlases repeat the walkable floor under every wall.
+        // Keep those drawings horizontal when a solid panel covers them.
+        var ground=new HashSet<RoomKey>();
+        if(shaped && Perimeter!=null)
+            foreach(var (x,y) in floor)
+                if(!mounts.ContainsKey((x,y)) && !borders.ContainsKey((x,y)) &&
+                    Source(back,x,y) is { } floorKey)ground.Add(floorKey);
         // Finish the whole map before clipping. The layer stack survives even
         // when a higher drawing hides every texel of a lower instance.
         foreach(var layer in map.Layers)
@@ -307,12 +339,14 @@ internal sealed partial class InteriorBuilder
                 var key=new RoomKey(IndoorWall.AtlasKey(a.ImageSource),a.SheetWidth,tile.TileIndex);
                 if(RoomSprite.Find(key) is not { } asset)continue;
                 int u=16*(key.Tile%key.Columns),v=16*(key.Tile/key.Columns);
-                var site=sites.Match(a.ImageSource,x,y,x*16,y*16,u,v,16,16);
+                var site=Owner(tile,x,y);
                 if(site?.Design==Design.MapWizardRoomRune)site=null;
                 var trim=Border(a.ImageSource,x,y,u,v).Trim;
                 IndoorWall.Span? wall=null;
                 if(trim==null && !key.Flooring && mounts.TryGetValue((x,y),out var mount) &&
-                    (key.Paper || !Paper(x,y) || layer!=back))wall=mount;
+                    (key.Paper || !Paper(x,y) || layer!=back) &&
+                    !(layer==back && ground.Contains(key) && Source(buildings,x,y) is { } over &&
+                        RoomSprite.Find(over) is {Full:true} && Owner(buildings!.Tiles[x,y],x,y)==null))wall=mount;
                 if(site is { } frame && IndoorWall.Model(frame.Design))
                 {
                     // Existing building registrations identify the bearing,
@@ -411,6 +445,26 @@ internal sealed partial class InteriorBuilder
             var ink=new uint[256];
             for(int i=0;i<256;i++)ink[i]=sample(left+i%16,top+i/16);
             return ink;
+        }
+        // Opaque matte stamps mask the unused part of the original
+        // rectangular map. A painted floor below one is still outside.
+        var blank=new Dictionary<RoomKey,bool>();
+        foreach(var ((x,y),parts) in pieces)
+        {
+            if(!floor.Contains((x,y)))continue;
+            foreach(var part in parts)
+            {
+                if(part.Standing || part.Trim!=null || part.Fixture!=null || !part.Asset.Full)continue;
+                var key=part.Asset.Key;
+                if(!blank.TryGetValue(key,out bool outside))
+                {
+                    var sheet=map.GetLayer(part.Layer)?.Tiles[x,y]?.TileSheet;
+                    outside=sheet!=null && Pixels(sheet.ImageSource,key) is { } ink && ink.All(p=>
+                        p>>24==255 && RoomBorder.Matte(key,(byte)p,(byte)(p>>8),(byte)(p>>16)));
+                    blank.Add(key,outside);
+                }
+                if(outside){floor.Remove((x,y));break;}
+            }
         }
         LinePanels(map,plan,Pixels);
         foreach(var (x,y) in plan.Partitions)

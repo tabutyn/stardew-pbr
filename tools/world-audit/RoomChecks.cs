@@ -98,7 +98,7 @@ internal static class RoomChecks
                 y+(bend<0?x:15-x)>=15)return false;
             var art=sheets["Maps/"+k.Sheet];
             int p=((16*(k.Tile/k.Columns)+y)*art.Width+16*(k.Tile%k.Columns)+x)*4;
-            return art.Bytes[p+3]>=128 && (art.Bytes[p]>12 || art.Bytes[p+1]>12 || art.Bytes[p+2]>12);
+            return art.Bytes[p+3]>=128 && !RoomBorder.Matte(k,art.Bytes[p],art.Bytes[p+1],art.Bytes[p+2]);
         }
         foreach(var ((x,y),a) in caps)
         {
@@ -107,8 +107,8 @@ internal static class RoomChecks
                 int row=y+dy;
                 // A cutaway represents art behind the rear wall. The
                 // first real side piece must touch the rear elbow itself.
-                while(dy==1 && world.RoomTiles.TryGetValue((x,row,"Front"),out var under) &&
-                    under.Trim is {Cutaway:true})row++;
+                while(dy==1 && (world.RoomTiles.GetValueOrDefault((x,row,"Front")).Trim is {Cutaway:true} ||
+                    world.RoomTiles.GetValueOrDefault((x,row,"Buildings")).Trim is {Cutaway:true}))row++;
                 if(!caps.TryGetValue((x+dx,row),out var b))return;
                 if(!Enumerable.Range(0,16).Any(i=>Ink(a.Key,dx==1?15:i,dy==1?15:i) &&
                     Ink(b.Key,dx==1?0:i,dy==1?0:i)))return;

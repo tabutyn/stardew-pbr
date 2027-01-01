@@ -98,7 +98,8 @@ internal static class RoomBake
                 "farmhouse_tiles"=>key.Tile switch {87=>2,229=>193,231=>194,_=>-1},
                 _=>-1
             };
-            if(!RoomPerimeter.TimberTile(id))continue;
+            var shape=RoomBorder.Find(key);
+            if(shape==null && !RoomPerimeter.TimberTile(id))continue;
             var art=sheets["Maps/"+key.Sheet];
             int left=16*(key.Tile%key.Columns),top=16*(key.Tile/key.Columns);
             var mask=new bool[16,16];
@@ -106,7 +107,7 @@ internal static class RoomBake
             for(int x=0;x<16;x++)
             {
                 int i=((top+y)*art.Width+left+x)*4;
-                mask[x,y]=art.Bytes[i+3]>=128 && Math.Max(art.Bytes[i],Math.Max(art.Bytes[i+1],art.Bytes[i+2]))>12;
+                mask[x,y]=art.Bytes[i+3]>=128 && !RoomBorder.Matte(key,art.Bytes[i],art.Bytes[i+1],art.Bytes[i+2]);
             }
             int bend=RoomPerimeter.Bevel(id);
             if(bend!=0)
@@ -120,7 +121,12 @@ internal static class RoomBake
             foreach(int h in new[]{16,29,32,45,48,61,64})
             {
                 var sockets=new HashSet<Board>();
-                if(id is 2 or 10 or 2121 or 2126)sockets.Add(new(h,0,true));
+                if(shape is { } source)
+                {
+                    if(h!=RoomBorder.Height)continue;
+                    sockets.UnionWith(RoomBorder.Sockets(source));
+                }
+                else if(id is 2 or 10 or 2121 or 2126)sockets.Add(new(h,0,true));
                 else if(id is 1 or 3 or 9 or 11 or 32 or 36 or 2123 or 2124 || bend!=0)sockets.Add(new(h,0,false));
                 else
                 {
@@ -220,7 +226,7 @@ internal static class RoomBake
                     Edge(P(u,d>0?y:b),P(u,d>0?b:y),d*Vector3.UnitX);
                 }
                 if(!Solid(x,y+d) && (!Solid(x-1,y) || Solid(x-1,y+d) || Turn(x-1,y)) &&
-                    !(d>0 && y==15 && board.Panel))
+                    !(d>0 && y+board.Offset==15+height && board.Panel))
                 {
                     int r=x+1,v=d>0?y+1:y;
                     while(Solid(r,y) && !Turn(r,y) && !Solid(r,y+d))r++;

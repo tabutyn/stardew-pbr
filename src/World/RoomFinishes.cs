@@ -7,7 +7,7 @@ namespace StardewPBR;
 // the cutout, normal and triangle owner of the receiving sprite intact.
 internal sealed class RoomFinishes
 {
-    readonly record struct Strip(int X,int Foot,int Height,uint[] Pixels);
+    readonly record struct Strip(int X,int Foot,int Height,int Details,uint[] Pixels);
     readonly Dictionary<int,Strip> finishes=new();
     readonly Dictionary<int,Cutout[]> coats=new();
 
@@ -36,6 +36,13 @@ internal sealed class RoomFinishes
                 .Select(e=>world.Paint[e.Key]).ToArray();
             foreach(var e in stack)coats[e.Key]=layers;
         }
+        // A mural can include a vent, a beveled end or an entire door.
+        // Prefer the repeating background of the same course for the
+        // unpainted sides. Never repeat a rare detail as wallpaper.
+        var counts=walls.Where(e=>e.Value.Asset.Full && e.Value.Layer is "Back" or "Buildings")
+            .Select(e=>e.Value).DistinctBy(p=>(p.Asset.Key,p.X,p.Y,p.Course!.Value.Bottom))
+            .GroupBy(p=>(p.Y,p.Course!.Value.Bottom,p.Asset.Key)).ToDictionary(g=>g.Key,g=>g.Count());
+        var repeats=counts.Where(c=>c.Value>=3).Select(c=>(c.Key.Y,c.Key.Bottom)).ToHashSet();
         foreach(var group in walls.GroupBy(e=>(e.Value.X,e.Value.Course!.Value.Bottom)))
         {
             // Use the base wallpaper before frames or other wall decorations.
@@ -44,9 +51,12 @@ internal sealed class RoomFinishes
             int height=group.Key.Bottom-16*parts.Min(e=>e.Value.Y);
             if(height<=0 || height>255)continue;
             var pixels=new uint[height*16];
+            int details=0;
             foreach(var (id,part) in parts)
             {
                 var ink=world.Paint[id];
+                if(part.Asset.Full && !part.Asset.Key.Paper && repeats.Contains((part.Y,group.Key.Bottom)) &&
+                    counts.GetValueOrDefault((part.Y,group.Key.Bottom,part.Asset.Key))==1)details++;
                 for(int row=0;row<16;row++)
                 {
                     int z=group.Key.Bottom-part.Y*16-row-1;
@@ -58,7 +68,7 @@ internal sealed class RoomFinishes
                     }
                 }
             }
-            if(pixels.Any(c=>c!=0))strips.Add(new(group.Key.X,group.Key.Bottom,height,pixels));
+            if(pixels.Any(c=>c!=0))strips.Add(new(group.Key.X,group.Key.Bottom,height,details,pixels));
         }
         foreach(var (id,trim) in world.RoomTrim)
         {
@@ -68,7 +78,7 @@ internal sealed class RoomFinishes
             int best=int.MaxValue;
             foreach(var strip in strips)
             {
-                int score=32*Math.Abs(strip.X-x)+Math.Abs(strip.Foot-seat)+4*Math.Abs(strip.Height-trim.Height);
+                int score=96*strip.Details+32*Math.Abs(strip.X-x)+Math.Abs(strip.Foot-seat)+4*Math.Abs(strip.Height-trim.Height);
                 if(score>=best)continue;
                 finishes[id]=strip;
                 best=score;
