@@ -336,6 +336,22 @@ internal static class ProbeChecks
         check(ShadowDevice.ReachesChange(new(10,10,90),-14,new(22,10,0),new(28,12,1)) &&
             !ShadowDevice.ReachesChange(new(10,10,0),14,new(26,26,0),new(30,30,1)),
             "swept casters invalidate nearby point and pickup lights but retain distant lights");
+        var footprints=new LightFootprints();
+        var disks=Enumerable.Range(0,67).Select(i=>
+            new Vector3(5*i-9,4*(i%11)-2,1.5f+i%13)).ToArray();
+        footprints.Build(317,87,disks);
+        int missed=0,clear=0;
+        for(int v=0;v<87*2;v++)
+        for(int u=0;u<317*2;u++)
+        {
+            float x=u*.5f,y=v*.5f;
+            if(footprints.Pixels[(int)x/8+(int)y/8*footprints.Width]!=0)continue;
+            clear++;
+            if(disks.Any(d=>(d.X-x)*(d.X-x)+(d.Y-y)*(d.Y-y)<=d.Z*d.Z))missed++;
+        }
+        check(missed==0 && clear>10000,"67 overlapping and clipped lamps cover every changed half-pixel with clean ground left over");
+        footprints.Build(317,87,ReadOnlySpan<Vector3>.Empty);
+        check(footprints.Pixels.All(v=>v==0),"retired light footprints clear before the next draw");
         var overhead=new Emitter(new(48,36,66),Vector3.One,144){Ceiling=true};
         var secondPanel=overhead with {Point=new(140,36,66)};
         var hearth=new Emitter(new(23,87,12),Vector3.One,96){Hearth=true};

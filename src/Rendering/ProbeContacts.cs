@@ -262,7 +262,7 @@ internal sealed unsafe partial class ShadowDevice
     IEnumerable<Image> SurfaceMaps()
     {
         yield return linkRead;yield return linkWrite;yield return linkEpochs;
-        yield return panelMasks;yield return panelList;yield return areaSites;yield return areaDirections;yield return gelSites;yield return sunFilter;
+        yield return affectedLights;yield return panelMasks;yield return panelList;yield return areaSites;yield return areaDirections;yield return gelSites;yield return sunFilter;
         yield return primary.Solids;yield return primary.Paint;yield return primary.Light;
         yield return secondary.Solids;yield return secondary.Paint;yield return secondary.Light;
         yield return baseSites;yield return directSites;yield return incomingSites;yield return nextIncoming;yield return cameraSites;
@@ -279,7 +279,6 @@ internal sealed unsafe partial class ShadowDevice
     readonly record struct Inputs(bool Cursor,Vector3 Source,float CursorGain,float CursorSize,Sky Sky,Vector3 Ambient,int Lamps,int ShadowPasses,ModelInstance[] Bodies,int Indirect,bool Shadows,bool Powered,bool Relief,int Occlusion);
     Inputs lastInputs;
     readonly List<Emitter> previousFixtures=new();
-    readonly Vector3[] dirtyLamps=new Vector3[16];
     internal static bool ReachesChange(Vector3 p,float reach,Vector3 lo,Vector3 hi)
     {
         if(lo.X>hi.X)return false;
@@ -297,8 +296,9 @@ internal sealed unsafe partial class ShadowDevice
         {
             if(!changed && !(moved && data.Shadows && ReachesChange(p,r,map.ChangedMin,map.ChangedMax)))return;
             var area=new Vector3(p.X,p.Y,MathF.Abs(r)+1);
-            if(count>=dirtyLamps.Length){count=dirtyLamps.Length+1;return;}
-            if(!dirtyLamps.AsSpan(0,count).Contains(area))dirtyLamps[count++]=area;
+            if(dirtyLamps.AsSpan(0,count).Contains(area))return;
+            if(count==dirtyLamps.Length)Array.Resize(ref dirtyLamps,count*2);
+            dirtyLamps[count++]=area;
         }
         bool cursor=lastInputs.Cursor!=inputs.Cursor || inputs.Source!=lastInputs.Source ||
             inputs.CursorSize!=lastInputs.CursorSize || inputs.CursorGain!=lastInputs.CursorGain;
@@ -708,7 +708,7 @@ internal sealed unsafe partial class ShadowDevice
             }
             else if(sunFilter.Id!=0){DiscardImage(sunFilter);MeasureVolume();}
             int lights=localSun && !hasGel && !spectral?ChangedLights(data,inputs,moved,map):0;
-            bool partial=localSun && !hasGel && !spectral && lights<=dirtyLamps.Length;
+            bool partial=localSun && !hasGel && !spectral;
             if(partial && moved)
             {
                 // The solar depth projection uses a world-anchored lattice.
@@ -726,13 +726,12 @@ internal sealed unsafe partial class ShadowDevice
                 }
             }
             partial&=!moved || lo.X<=hi.X;
-            number(P("dirtyCount"),partial?lights:-1);
-            if(partial && lights>0)fixed(Vector3* disks=dirtyLamps)
-                ((delegate* unmanaged<int,int,float*,void>)gl.Get("Uniform3fv"))(P("dirtyLamps[0]"),lights,(float*)disks);
+            SendLightChanges(map,partial?lights:-1);
             triple(P("dirtyMin"),lo.X,lo.Y,lo.Z);
             triple(P("dirtyMax"),hi.X,hi.Y,hi.Z);
             DrawProbe(0,0,baseSites.W,map.Rows,3,baseSites,hasGel?gelSites:spectral?sunFilter:null,
                 hasGel && spectral?sunFilter:null);
+            if(lights>InlineLamps){Unit(15);bindTexture(Texture,finishes.Id);}
             if(partial)for(int i=0;i<lights;i++)
             {
                 // Include the whole vertical extent in the outgoing return.

@@ -178,7 +178,7 @@ vec3 shadeSender(vec3 point,vec3 n,vec3 geometric,vec4 pigment,float metal,float
 uniform sampler2D terrain, paint, outgoing, finishMap, mergedDirection;
 uniform sampler2D frontSamples;
 uniform vec3 frontSize,dirtyMin,dirtyMax;
-uniform vec3 dirtyLamps[16];
+uniform vec3 dirtyLamps[16],dirtyGrid;
 uniform int dirtyCount;
 uniform vec4 gel; // static and moving oblique depth ranges and world dimensions
 // Short-range transmission through colored gel. Illuminate its center
@@ -257,13 +257,19 @@ void main() {
         vec4 p=SAMPLE(frontSamples,uv);
         if(dirtyCount>=0 && p.w!=0. &&
             (any(lessThan(p.xyz,dirtyMin)) || any(greaterThan(p.xyz,dirtyMax)))) {
-            bool hit=false;
-            for(int i=0;i<dirtyCount;i++){
-                vec3 d=dirtyLamps[i];
-                vec2 delta=p.xy-d.xy;
-                if(dot(delta,delta)<=d.z*d.z){hit=true;break;}
+            if(dirtyCount>16){
+                vec2 tile=floor(p.xy/dirtyGrid.z);
+                if(all(greaterThanEqual(tile,vec2(0.))) && all(lessThan(tile,dirtyGrid.xy)) &&
+                   SAMPLE(finishMap,(tile+.5)/dirtyGrid.xy).r<.5)discard;
+            }else{
+                bool hit=false;
+                for(int i=0;i<dirtyCount;i++){
+                    vec3 d=dirtyLamps[i];
+                    vec2 delta=p.xy-d.xy;
+                    if(dot(delta,delta)<=d.z*d.z){hit=true;break;}
+                }
+                if(!hit)discard;
             }
-            if(!hit)discard;
         }
         vec4 dye=SAMPLE(frontSamples,uv+vec2(1./frontSize.x,0.));
         vec4 face=SAMPLE(frontSamples,uv+vec2(2./frontSize.x,0.));
