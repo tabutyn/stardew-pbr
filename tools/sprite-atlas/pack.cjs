@@ -1,5 +1,5 @@
 const fs=require('fs'),zlib=require('zlib'),crypto=require("crypto");
-const {records,frames,cols,seasons,meshes,version,absent}=require('./maps/study.json');
+const {records,frames,cols,seasons,meshes,starters,version,absent}=require('./maps/study.json');
 let art=[''],artIndex=new Map;
 function put(a,d,s){if(!s)return 0;let hash=crypto.createHash("sha256").update(s).digest("hex");if(!d.has(hash)){d.set(hash,a.length);a.push(s)}return d.get(hash)}
 const ink=a=>put(art,artIndex,a);
@@ -14,6 +14,6 @@ for(const m of records)delete m.roomGroups;
 let stats={version,absent,layouts:records.length,art:art.length-1};
 console.log(stats);
 let hash=art.map(a=>a?crypto.createHash('sha256').update(Buffer.from(a,'base64')).digest('hex').slice(0,16):'');
-let data={records,frames,art,stats,meshes,hash};
+let data={records,frames,art,stats,meshes,starters,hash};
 let zip=s=>zlib.gzipSync(s,{level:5}).toString('base64');
 fs.writeFileSync('packed.txt',zip(JSON.stringify(data)));

@@ -10,7 +10,7 @@ function file(n,data){let a=document.createElement('a');a.href=URL.createObjectU
 function modal(title,body){$('dialogTitle').textContent=title;$('dialogBody').innerHTML=body;if(!$('dialog').open)$('dialog').showModal()}
 btn('close',()=>$('dialog').close());
 (async()=>{
-let {records:maps,frames:F,art,meshes}=JSON.parse(new TextDecoder().decode(await unzip(DATA)));
+let {records:maps,frames:F,art,meshes,starters}=JSON.parse(new TextDecoder().decode(await unzip(DATA)));
 const byName=new Map(maps.map(m=>[m.n,m])),colors=['#aebcb9','#2be0f4','#bd75fa','#ffd354','#ffac69','#8ba6cc','#96de86'],terrainRoles=['Ground','Base','Wall','Crest'];
 const layerLabels=['Stairs','Other layer','Logic'],roomLabels=['Floor','Trim','Fixture','Surface','Overlay','Empty'],labels=[...terrainRoles,...layerLabels,...roomLabels];
 const category=name=>name==='Surface'?'Fixture':name;
@@ -175,9 +175,9 @@ function padZoom(canvas){
 /*ORBIT*/
 /*LIGHTS*/
 /*WORKSHOP*/
-function role(k,M=m){
+function role(k,M=m,original=false){
  let l=Math.floor(k/M.N);let r=M.r[l][k%M.N],f=tile(k,M);
- const assigned=orbit.role(f,M,l,k);
+ const assigned=original?null:orbit.role(f,M,l,k);
  if(M.roomRoles&&r)return assigned??r;
  if(assigned!=null)return assigned;
  if(f.kind==='Flight'||f.r==='Stairs')return 4;
@@ -256,17 +256,15 @@ function selectionZoom(){
  // Show a single tile in context. A connected object fits its full bounds.
  return sel?.pts?12:Math.min(12,Math.min(S.width,S.height)/64)
 }
-function centerOn(e,z=mview.z,exact=false){
+function centerOn(e,z=mview.z){
  let [x,y]=pos(e.p);let u=x*16+8,v=y*16+8;
  if(e.pts){let [a,b,c,d]=e.box;u=(a+c)*8;v=(b+d)*8;z=Math.min(z,S.width/(16*(c-a+3)),S.height/(16*(d-b+3)))}
- mview={z,x:S.width/2-u*z,y:S.height/2-v*z,margin:exact};clamp();draw()
+ mview={z,x:S.width/2-u*z,y:S.height/2-v*z};clamp();draw()
 }
 function clamp(){
- let {z}=mview;for(let [a,k,size] of [['x',S.width,m.w],['y',S.height,m.h]]){
- let span=size*16*z;
- if(mview.margin){mview[a]=Math.round(Math.max(k/2-span,Math.min(k/2,mview[a])));continue}
- mview[a]=Math.round(span<k?(k-span)/2:Math.min(0,Math.max(k-span,mview[a])))
- }}
+ mview.x=panLimit(mview.x,S.width,m.w*16*mview.z);
+ mview.y=panLimit(mview.y,S.height,m.h*16*mview.z)
+}
 function zoom(f,x=S.width/2,y=S.height/2){
  let v=mview,z=Math.min(12,Math.max(.12,v.z*f));v.x=x-(x-v.x)*z/v.z;v.y=y-(y-v.y)*z/v.z;v.z=z;clamp();draw()
 }
@@ -348,9 +346,9 @@ gestures(S,{
  zoom:(scale,x,y,dx,dy)=>{mview.x+=dx;mview.y+=dy;zoom(scale,x+dx,y+dy)},
  undo:undoMap
 });
-S.onwheel=e=>{e.preventDefault();let f=e.deltaY<0?1.2:1/1.2;zoom(f,e.offsetX,e.offsetY)};
+S.onwheel=e=>{e.preventDefault();if(e.deltaY)zoom(wheelScale(e),e.offsetX,e.offsetY)};
 btn('minus',()=>zoom(1/1.3));btn('plus',()=>zoom(1.3));btn('fit',()=>fit());btn('scale',()=>zoom(1/mview.z));
-btn('fitSelection',()=>{if(sel)centerOn(sel,selectionZoom(),true)});
+btn('fitSelection',()=>{if(sel)centerOn(sel,selectionZoom())});
 btn('numbers',()=>{numeric=!numeric;$('numbers').classList.toggle('on',numeric);if(numeric&&mview.z<2.6&&sel)centerOn(sel,2.6);draw()});
 btn('colors',()=>{tinted=!tinted;$('colors').classList.toggle('on',tinted);makeMap()});
 function artFor(e){
@@ -574,6 +572,7 @@ function hit(i){
  }
  border(g,160,160,32,32,'#ffe471');
  if(M.interior)orbit.roomSelection(M,k,f,a.animated);
+ else orbit.terrainSelection(M,k,f,a.animated);
  showTerrain(f,M,k);
 }
 function groupInfo(){
@@ -604,15 +603,16 @@ function showTerrain(f,M,k){
  const flat=orbit.role(f,M,Math.floor(k/M.N))===0||
     (!TILE_MODELS[id]&&role(k,M)===0&&f.kind==='Floor'&&!f.empty);
  const cave=M.route==='Mine'&&M.parts.get(k)?.[3];
- const shape=TILE_MODELS[flat?'plane':id];
- let key=flat?'ground:'+id:shape?id:'';
+ const starter=!TILE_MODELS[id]&&!room&&f.assignable&&starters?.[orbit.roleForId(id)];
+ const shape=TILE_MODELS[flat?'plane':id]||starter;
+ let key=flat?'ground:'+id:starter?'starter:'+starter+':'+id:shape?id:'';
  if(cave)key='cave:'+cave;
  if(room)key='room:'+id+':'+role(k,M);
  const relief=orbit.hosted&&tab===0&&!f.empty&&!M.anims.has(k)&&M.route!=='Mine'&&
    (room?labels[role(k,M)]==='Floor':lname(k,M)==='Back'&&role(k,M)===0);
  if(relief&&!key)key='floor:'+id;
  if(tab===1&&sel?.g?.drawing)key='drawing:'+sel.g.drawing.id;
- const canEdit=!room&&orbit.hosted&&!flat&&id===f.f+'#'+f.i&&TILE_MODELS[id]&&terrainRoles.includes(f.r)&&f.r!=='Ground'&&!f.empty&&M.route!=='Mine';
+ const canEdit=!room&&orbit.hosted&&!flat&&id===f.f+'#'+f.i&&(starter||TILE_MODELS[id]&&terrainRoles.includes(f.r)&&f.r!=='Ground')&&!f.empty&&M.route!=='Mine';
  if(key)key+=':'+sculpt.version()+':'+workshop.version()+':'+getArt(f)+':'+(M.placementBuild??'')+':'+k+':'+M.n;
  if(pane.dataset.key===key)return;
  sculpt.clear();
@@ -666,7 +666,7 @@ function bindMesh(v,i){
  c.onpointerdown=e=>{d=[e.clientX,e.clientY,rotation.az,rotation.el];if(!e.captured)c.setPointerCapture(e.pointerId)};
  c.onpointerup=c.onpointercancel=c.onlostpointercapture=()=>d=null;
  c.onpointermove=e=>{if(d){rotation.az=d[2]+(e.clientX-d[0])*.012;rotation.el=d[3]+(e.clientY-d[1])*.012;renderModel()}};
- c.onwheel=e=>{e.preventDefault();rotation.z=Math.max(.25,Math.min(12,rotation.z*(e.deltaY<0?1.16:1/1.16)));renderModel()};
+ c.onwheel=e=>{e.preventDefault();rotation.z=Math.max(.25,Math.min(12,rotation.z*wheelScale(e)));renderModel()};
  c.ondblclick=homeView;
  c.onkeydown=e=>{if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','+','=','-','0'].includes(e.key))return;e.preventDefault();
  if(e.key==='0'){homeView();return}

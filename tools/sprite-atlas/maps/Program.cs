@@ -55,7 +55,7 @@ if(Read(layer.Tiles[x,y]) is {} tile && CaveCourses.Profile(tile.Index,basalt)!=
 c.JoinFragments();return c;
 }
 
-record FrameRef(string a,int i,string f,string r,string t,string kind);
+record FrameRef(string a,int i,string f,string r,string t,string kind,bool assignable);
 static List<FrameRef?> frames=new(){null};
 static Dictionary<(string,int),int> lookup=new();
 static List<string> meshes=new(){""};
@@ -104,7 +104,7 @@ string alt(string name){
 seasons[frames.Count]=new[]{"spring","summer","fall","winter"}.Select(alt).ToArray();
 }
 cols[frames.Count]=t.TileSheet.SheetWidth;lookup[(path,id)]=frames.Count;
-frames.Add(new(path[5..],id,fam,role,Convert.ToBase64String(art),sprite.Kind.ToString()));
+frames.Add(new(path[5..],id,fam,role,Convert.ToBase64String(art),sprite.Kind.ToString(),SpriteTile.CanAssign(sprite.Key)));
 return frames.Count-1;
 }
 static void Site(string asset,xTile.Map map){
@@ -227,7 +227,9 @@ foreach(var pair in maps)Site(pair.Key,pair.Value);
 Console.WriteLine($"Maps: {maps.Count}, frames: {frames.Count}, grids: {meshes.Count}, unknown: {absent.Count}");
 Console.WriteLine(string.Join(",",absent.Take(50)));
 using var fileOut=File.Create("study.json");
-JsonSerializer.Serialize(fileOut,new {records,frames,cols,seasons,meshes,assets=maps.Count,absent,version="connected-rocks",rise=SpriteTile.Rise});
+var starters=Enum.GetValues<TerrainRole>().Where(r=>r!=TerrainRole.Ground)
+    .ToDictionary(r=>r.ToString(),r=>Save((_,y)=>SpriteTile.StarterHeight(r,y)));
+JsonSerializer.Serialize(fileOut,new {records,frames,cols,seasons,meshes,starters,assets=maps.Count,absent,version="connected-rocks",rise=SpriteTile.Rise});
 }
 internal static void LoadMaps(string root){
 using var content=new ContentManager(new Services(),root);

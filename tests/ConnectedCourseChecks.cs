@@ -76,6 +76,36 @@ internal static class ConnectedCourseChecks
         check(group.Compile() is {Width:16,Height:32},"overlapping layers use a common stencil origin");
     }
 
+    static void CheckPromotion(Action<bool,string> check)
+    {
+        const string sheet="outdoorsTileSheet",name="outdoorsTileSheet#526";
+        var key=new SpriteKey(sheet,526);
+        var assigned=SpriteAssignments.Bind(new Dictionary<string,string>{{name,"Crest"}});
+        var original=SpriteTile.Get(key);
+        var crest=SpriteTile.Get(key,assigned[key]);
+        check(!original.Barrier && crest.StartsCourse && crest.Key==key && crest.Top-crest.Bottom==16 &&
+            crest.Bottom==SpriteTile.Get(key,TerrainRole.Wall).Top &&
+            SpriteTile.Get(key,TerrainRole.Base).Bottom==0,"a new structural assignment has a straight course profile and keeps its identity");
+        var levels=new float[225];
+        levels[7*15+7]=2;
+        var book=TerrainSculpt.Empty with {Tiles=new(){{name,new(new string('6',256),new float[5],new float[225],levels)}}};
+        var models=book.Compile();
+        var map=new TerrainSpriteMap.Builder(3,1,TerrainLayout.Legacy,assigned,models);
+        for(int x=0;x<3;x++)map.Add(x,0,new(sheet,"Front",key.Id,TerrainRole.Ground),
+            sample:(u,_)=>u<4?0:0xff123456);
+        var land=map.Finish().Landscape!;
+        var edited=land.At(0,0).Asset!;
+        check(edited.StartsCourse && edited==land.At(2,0).Asset && edited.Body.Labels?[0]=='6' &&
+            edited.Cell(8,8).A==crest.Cell(8,8).A+2 && edited.Top==crest.Top &&
+            land.Source(0,0) is { } ink && !ink.Solid(0) && ink.Solid(4),
+            "promoted stamps share their edited body, material and original alpha stencil");
+        var restored=new TerrainSpriteMap.Builder(1,1,TerrainLayout.Outdoor,models:models);
+        restored.Add(0,0,new(sheet,"Front",key.Id,TerrainRole.Ground));
+        check(restored.Finish().AssetFor(key)==original && !SpriteTile.CanAssign(new(sheet,289)) &&
+            !SpriteTile.CanAssign(new("custom/"+sheet,key.Id)) && !SpriteTile.CanAssign(TerrainCatalog.FloorGrid),
+            "undo leaves dormant edits off stock paint and protects treads, custom strides and internal geometry");
+    }
+
     static void CheckAssignments(Action<bool,string> check)
     {
         const string sheet="outdoorsTileSheet";
@@ -287,6 +317,7 @@ internal static class ConnectedCourseChecks
         CheckBoundaryShelf(check);
         CheckCatalog(check);
         CheckAssignments(check);
+        CheckPromotion(check);
         CheckPatterns(check);
         CheckDiagonal(check);
         CheckSculpt(check);

@@ -36,10 +36,10 @@ internal sealed record TerrainSculpt(int Version,Dictionary<string,TerrainSculpt
         {
             int i=name.IndexOf('#');
             if(i<1 || !int.TryParse(name[(i+1)..],out int id) || (uint)id>=4096 ||
-                name[..i] is not ("outdoorsTileSheet" or "outdoorsTileSheet2") || name!=$"{name[..i]}#{id}")
+                name!=$"{name[..i]}#{id}")
                 throw new InvalidDataException("Invalid sprite name");
             var key=new SpriteKey(name[..i],id);
-            if(!SpriteTile.Get(key).Barrier)throw new InvalidDataException("Expected a registered rock");
+            if(!SpriteTile.CanAssign(key))throw new InvalidDataException("Expected a terrain sprite");
             if(!grids.TryGetValue(key,out var z))grids[key]=z=new float[289];
             return z;
         }
@@ -80,11 +80,12 @@ internal sealed record TerrainSculpt(int Version,Dictionary<string,TerrainSculpt
                 z[corner[side]]=end.Height;
             }
         }
-        return grids.ToDictionary(pair=>pair.Key,pair=>Sculpt(TerrainCatalog.Body(pair.Key),
+        return grids.ToDictionary(pair=>pair.Key,pair=>Sculpt(
+            TerrainCatalog.Body(SpriteTile.NativeRole(pair.Key)==TerrainRole.Ground?TerrainCatalog.FloorGrid:pair.Key),
             pair.Value,Tiles.GetValueOrDefault($"{pair.Key.Family}#{pair.Key.Id}")));
     }
 
-    static SpriteTile.Piece Sculpt(SpriteTile.Piece original,float[] delta,Interior? paint)
+    internal static SpriteTile.Piece Sculpt(SpriteTile.Piece original,float[] delta,Interior? paint)
     {
         // Several independent vertices can project to the same brush
         // sample. Move each along the ray and keep the baked topology.
@@ -107,7 +108,7 @@ internal sealed record TerrainSculpt(int Version,Dictionary<string,TerrainSculpt
             var cell=cells[i]=new(a.Z,b.Z,c.Z,d.Z);
             panels[i]=new(a,b,c,d,cell.Normal,original.Panels[i].RockSide);
         }
-        return new(new(vertices,indices),panels,cells){Labels=paint?.Labels,Bevel=paint?.Bevel};
+        return new(new(vertices,indices),panels,cells){Labels=paint?.Labels??original.Labels,Bevel=paint?.Bevel??original.Bevel};
     }
 }
 

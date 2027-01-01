@@ -161,6 +161,17 @@ async function view(yaw,changes={},rebuild=false){
   const reset=await post('/render',rail);
   assert(Buffer.from(await reset.arrayBuffer()).equals(pixels));
   console.log('PASS Railroad #518 published body, all placements, oblique pick, hidden duplicate, role and restoration');
+  // A role supplied with a render request exercises the shared builder
+  // without writing anything to the user's library.
+  const fresh=await post('/render',{...rail,tileX:3,tileY:43,changes:{'outdoorsTileSheet#526':'Crest'}});
+  await fresh.arrayBuffer();
+  const extra=await (await post('/placements',+fresh.headers.get('X-Build'))).json();
+  const promoted=extra.find(a=>a.p===43*70+3&&a.layer==='AlwaysFront');
+  assert.equal(promoted.body,526);
+  assert.equal(promoted.top-promoted.bottom,16);
+  assert.equal(promoted.panels,256);
+  assert(Buffer.from(await (await post('/render',rail)).arrayBuffer()).equals(pixels));
+  console.log('PASS Other layer promoted to its own Crest body and restored');
   const peak={...rail,map:'Mountain',x:102*16+8,y:6*16+8,yaw:0,pitch:30,zoom:3,
     tileX:102,tileY:6,layer:'Buildings'};
   const ridge=await post('/render',peak);

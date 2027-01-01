@@ -252,7 +252,7 @@ const orbit=await (async()=>{
    },
    end:()=>{if(pose?.moving)request()}
  });
- canvas.onwheel=e=>{e.preventDefault();if(pose)zoomAt(pose.zoom*(e.deltaY<0?1.18:1/1.18),e.offsetX,e.offsetY)};
+ canvas.onwheel=e=>{e.preventDefault();if(pose&&e.deltaY)zoomAt(pose.zoom*wheelScale(e),e.offsetX,e.offsetY)};
  $('zoom').addEventListener('click',e=>{
    if(!pose)return;
    const id=e.target.closest('button')?.id;
@@ -281,10 +281,18 @@ const orbit=await (async()=>{
    showPlacement();
    if(go)center();
    else if(pose)queueMicrotask(()=>{if(pose&&!busy)request()});
-   const f=F[sel.f],source=key(f);
-   if(m.interior||!hosted||!TILE_MODELS[source]||!terrainRoles.includes(f.r)||f.empty||
-      m.route==='Mine'||!m.visible.includes(Math.floor(sel.k/m.N)))return;
-   roleMenu(f,source,terrainRoles,f.r,false)
+ }
+ function terrainSelection(M,k,f,animated){
+   const heading=document.querySelector('.tileTitle h2'),l=Math.floor(k/M.N);
+   $('undoRole')?.remove();
+   $('flatFixture')?.parentElement.remove();
+   heading.textContent='#'+f.i+' · '+labels[role(k,M)];
+   if(!hosted||f.empty||animated||M.route==='Mine'||!M.visible.includes(l))return;
+   const source=key(f),catalog=TILE_MODELS[source]&&terrainRoles.includes(f.r);
+   if(!catalog&&(!f.assignable||M.anims.has(k)))return;
+   const original=catalog?f.r:labels[role(k,M,true)];
+   const options=original==='Other layer'?[original,...terrainRoles]:terrainRoles;
+   roleMenu(f,source,options,original,false)
  }
  function roomSelection(M,k,f,animated){
    const heading=document.querySelector('.tileTitle h2');
@@ -412,5 +420,5 @@ const orbit=await (async()=>{
    }catch(error){console.error(error);toast('Terrain build failed. Check the Atlas log.')}
    finally{if(ticket===ownershipRequest)delete $('stage').dataset.solving}
  }
- return {loadRoles,undoRole,choices:()=>Object.fromEntries(changes),selected,roomSelection,role:assigned,reset,center,ready,hosted,terrain,redraw}
+ return {loadRoles,undoRole,choices:()=>Object.fromEntries(changes),selected,roomSelection,terrainSelection,roleForId:id=>changes.get(id),role:assigned,reset,center,ready,hosted,terrain,redraw}
 })();

@@ -1,3 +1,14 @@
+// Wheel notches and high-frequency trackpad deltas should scale by distance.
+function wheelScale(e){
+ const unit=e.deltaMode===1?32:e.deltaMode===2?100:1;
+ const pixels=Math.max(-120,Math.min(120,e.deltaY*unit));
+ return Math.exp(-pixels*Math.log(1.08)/100)
+}
+// Fit centers once. Keep enough of the map in reach to drag it back.
+function panLimit(offset,size,span){
+ const visible=Math.min(span,size)/4;
+ return Math.max(visible-span,Math.min(size-visible,offset))
+}
 // The canvas owns its touches. A finger is a pending stroke until it moves
 // or lifts. This prevents the first contact of a pinch from painting a dot.
 function gestures(el,{zoom,cancel,end,undo}){

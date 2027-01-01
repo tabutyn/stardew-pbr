@@ -4,9 +4,23 @@ const vm=require('node:vm');
 const fs=require('node:fs');
 const path=require('node:path');
 let now=0;
-const {gestures}=vm.runInNewContext(fs.readFileSync(path.join(__dirname,'touch.js'),'utf8')+'\n({gestures})',
+const {gestures,wheelScale,panLimit}=vm.runInNewContext(fs.readFileSync(path.join(__dirname,'touch.js'),'utf8')+'\n({gestures,wheelScale,panLimit})',
     {tablet:false,performance:{now:()=>now}});
 
+const scale=(deltaY,deltaMode=0)=>wheelScale({deltaY,deltaMode});
+assert.equal(scale(0),1);
+assert(scale(-1)>1&&scale(-1)<1.001);
+assert(Math.abs(scale(-1)**100-scale(-100))<1e-12);
+assert(Math.abs(scale(-100)*scale(100)-1)<1e-12);
+assert.equal(scale(-3,1),scale(-96));
+assert.equal(scale(-1,2),scale(-100));
+assert(scale(-1e5)<1.1);
+for(const span of [250,800,1600]){
+ const center=(800-span)/2;
+ for(const delta of [-60,60])assert.equal(panLimit(center+delta,800,span),center+delta);
+ assert(panLimit(-1e5,800,span)>-span && panLimit(1e5,800,span)<800)
+}
+console.log('PASS smooth wheel scaling, pan at Fit and reachable edges');
 const listeners={},events=[];
 const panel={
     getBoundingClientRect:()=>({left:20,top:30}),
