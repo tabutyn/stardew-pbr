@@ -106,11 +106,22 @@ internal sealed class GpuFrame
     internal const int Band=16;
     internal (int Left,int Right)[] Changes=Array.Empty<(int,int)>();
     internal bool Full=true,SurfaceChanged=true;
+    internal int ScrollX,ScrollY;
+    // Move just the view cache, in map-pixel units. World sheets and probe
+    // addresses never change with this offset. Exposed strips are rebuilt.
+    internal void Scroll(int x,int y)
+    {
+        ScrollX=x;ScrollY=y;
+        SurfaceChanged=true;
+        int d=x+y*Width;
+        Array.Copy(Data,Math.Max(0,d),Data,Math.Max(0,-d),Height*Width-Math.Abs(d));
+    }
     internal long Revision;
     internal bool Mismatch(int pixel,int owner)=>(Data[pixel].Position.W>=3)!=(owner<0);
     internal void Edit(bool full)
     {
         Revision++;
+        ScrollX=ScrollY=0;
         Full=SurfaceChanged=full;
         if(full)return;
         int count=(Rows+Band-1)/Band;
@@ -242,11 +253,15 @@ internal sealed class GpuFrame
             front?scene.Frame.World.FrontGlass:scene.Windows;
         if(Windows.Count>0)sky=sky with {Beam=daylight};
         CursorGain=cursorGain;
+        // Walking toggles the subpixel patch as the foot crosses integer
+        // texels. Retain capacity for the same window to avoid reallocating
+        // all the camera images on every other step.
+        int capacity=!preview && !Preview && scene==World && width==Width && height==Height?Rows:0;
         Width=width;Height=height;Source=source;Sky=sky;Ambient=ambient;Eye=eye;
         OrbStretch=scene.Frame.Reconstruction.ScreenStretch;
         Scale=scene.Frame.Reconstruction;Preview=preview;Shadows=shadows;InspectOcclusion=false;
         Patch=patch is {Width:>0}?patch:null;
-        Rows=height+(Patch?.Height??0)/4;
+        Rows=Math.Max(capacity,height+(Patch?.Height??0)/4);
         if(Data.Length<Rows*width)Data=new Receiver[Rows*width];
         if(preview)Edit(true);
         var landscape=scene.World.Landscape.Value;
@@ -306,12 +321,18 @@ internal sealed partial class Lighting
         var water=System.Runtime.InteropServices.CollectionsMarshal.AsSpan(window.Water);
         var grid=(region.X,region.Y,region.Width,region.Height,window.Fishing,haze,deferred.Rows,options.Normals,sky.Underground,
             options.Torches,deferred.Isolated,options.Metal,options.Roughness,rgb);
-        bool fresh=rgb || grid!=previousGrid || previousYard!=deferred.Yard ||
+        int dx=region.X-previousGrid.X,dy=region.Y-previousGrid.Y;
+        var aligned=previousGrid;
+        aligned.X=region.X;aligned.Y=region.Y;
+        bool fresh=rgb || grid!=aligned || previousYard!=deferred.Yard ||
+            Math.Abs(dx)*2>=region.Width || Math.Abs(dy)*2>=region.Height ||
             deferred.Yard!=null && (previousSun.WindowGround!=sky.WindowGround || previousSun.WindowSky!=sky.WindowSky);
         deferred.Edit(fresh);
+        bool scroll=!fresh && (dx!=0 || dy!=0);
+        if(scroll)deferred.Scroll(dx,dy);
         var fall=map.Frame.World.Fall;
         int phase=fall?.Phase(window.WaveSeconds)??0;
-        if(!fresh && !deferred.PoseChanged && water.IsEmpty && fall==null)return deferred;
+        if(!fresh && !scroll && !deferred.PoseChanged && water.IsEmpty && fall==null)return deferred;
         previousGrid=grid;
         int sample=0,j=0;
         for(int y=region.Y;y<region.Y+region.Height;y++)
@@ -319,7 +340,9 @@ internal sealed partial class Lighting
         {
             int i=y*w+x,owner=coverage.Owners[j];
             bool wet=sample<water.Length && water[sample].Index==j;
-            if(!fresh && owner==0 && !wet && deferred.Data[j].Position.W<3 && fall?.Covers(x,y)!=true)continue;
+            bool retained=!fresh && (!scroll || ((uint)(x-region.X+dx)<(uint)region.Width &&
+                (uint)(y-region.Y+dy)<(uint)region.Height));
+            if(retained && owner==0 && !wet && deferred.Data[j].Position.W<3 && fall?.Covers(x,y)!=true)continue;
             if(owner==0 || owner==patch.Owner)
             {
                 float z=map.Height[i];
@@ -384,8 +407,10 @@ internal sealed partial class Lighting
                     var pixels=map.Frame.Rgb;
                     materialInk=-(pixels[3*i]+256*pixels[3*i+1]+65536*pixels[3*i+2]);
                 }
-                deferred.Store(slot,Receiver.Static(map,id,ProbeSolids.PaintedPoint(map,id,x,y,z),shading,receiverFace,
-                    m,options,tint,glow,sign?id:reflection,cliff,wet,materialInk,reflectedSun,deferred));
+                var tile=Receiver.Static(map,id,ProbeSolids.PaintedPoint(map,id,x,y,z),shading,receiverFace,
+                    m,options,tint,glow,sign?id:reflection,cliff,wet,materialInk,reflectedSun,deferred);
+                if(scroll && !retained)deferred.Data[slot]=tile;
+                else deferred.Store(slot,tile);
             }
             if(wet)sample++;
             if(owner>=0)continue;

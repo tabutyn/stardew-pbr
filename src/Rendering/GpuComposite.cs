@@ -60,7 +60,8 @@ internal sealed unsafe partial class ShadowDevice
         internal bool Uses(Reconstruction scale,ModelInstance[] items)=>
             Depth.Id!=0 && Scale==scale && (ReferenceEquals(Models,items) || Models.AsSpan().SequenceEqual(items));
     }
-    readonly Image field=new(),menuField=new(),occlusionMap=new();
+    Image field=new(),scrollField=new();
+    readonly Image menuField=new(),occlusionMap=new();
     bool ambientReady;
     (Reconstruction Scale,int Height,int PatchY) ambientLayout;
     internal int AmbientPasses {get;private set;}
@@ -266,12 +267,54 @@ internal sealed unsafe partial class ShadowDevice
         var layout=(data.Scale,data.Height,data.Patch?.Y??0);
         if(full || data.SurfaceChanged || layout!=ambientLayout)ambientReady=false;
         ambientLayout=layout;
-        Allocate(field,width,data.Rows,false);
+        int dx=data.ScrollX,dy=data.ScrollY;
+        bool scroll=!full && (dx!=0 || dy!=0);
+        if(scroll)
+        {
+            // Keep the full-precision contacts already on the GPU. A
+            // different target avoids reading from an attached texture.
+            (field,scrollField)=(scrollField,field);
+            Allocate(field,width,data.Rows,false);
+            attach(Framebuffer,Color,Texture,scrollField.Id,0);
+            var read=(delegate* unmanaged<uint,void>)gl.Get("ReadBuffer");
+            read(Color);
+            ((delegate* unmanaged<uint,int,int,int,int,int,int,int,void>)gl.Get("CopyTexSubImage2D"))
+                (Texture,0,Math.Max(0,-dx)*Receiver.Texels,Math.Max(0,-dy),
+                    Math.Max(0,dx)*Receiver.Texels,Math.Max(0,dy),
+                    (data.Width-Math.Abs(dx))*Receiver.Texels,data.Height-Math.Abs(dy));
+            read(0);
+            attach(Framebuffer,Color,Texture,0,0);
+        }
+        else Allocate(field,width,data.Rows,false);
         var store=(delegate* unmanaged<uint,int,void>)gl.Get("PixelStorei");
         var send=(delegate* unmanaged<uint,int,int,int,int,int,uint,uint,void*,void>)gl.Get("TexSubImage2D");
         store(0x0CF2,width);
         fixed(Receiver* pixels=data.Data)
         {
+            if(scroll)
+            {
+                // The actor patch has its own origin and extent. Its rows
+                // cannot be translated with the world under the actor.
+                if(dx!=0)
+                {
+                    int x=dx>0?data.Width-dx:0;
+                    send(Texture,0,x*Receiver.Texels,0,Math.Abs(dx)*Receiver.Texels,data.Height,RGBA,Float,pixels+x);
+                    TransferBytes+=(long)Math.Abs(dx)*data.Height*sizeof(Receiver);
+                }
+                if(dy!=0)
+                {
+                    int y=dy>0?data.Height-dy:0;
+                    send(Texture,0,0,y,width,Math.Abs(dy),RGBA,Float,pixels+data.Width*y);
+                    TransferBytes+=(long)Math.Abs(dy)*data.Width*sizeof(Receiver);
+                }
+                if(data.Patch is { } patch)
+                {
+                    int x=patch.X,cols=patch.Width/4,rows=patch.Height/4;
+                    send(Texture,0,x*Receiver.Texels,data.Height,cols*Receiver.Texels,rows,RGBA,Float,
+                        pixels+data.Height*data.Width+x);
+                    TransferBytes+=(long)rows*cols*sizeof(Receiver);
+                }
+            }
             int step=full?data.Rows:GpuFrame.Band;
             for(int y=0;y<data.Rows;y+=step)
             {
@@ -534,7 +577,7 @@ internal sealed unsafe partial class ShadowDevice
             probeTimer=0;
         }
         if(cursorProgram!=0)((delegate* unmanaged<uint,void>)gl.Get("DeleteProgram"))(cursorProgram);
-        foreach(var image in new[]{meterTiles[0],meterTiles[1],meterStops[0],meterStops[1],paneMap,field,menuField,cursorFilm,cursorChart,fireChart,cursorOdd,cursorEven,occlusionMap,scatterDepth.Depth,sunLand.Depth,sunPose.Depth,lampLand.Depth,lampPose.Depth,fixedLamps.Depth,fixturePose.Depth,sunPose.Filtered,lampPose.Filtered,fixturePose.Filtered,listMap,geometry,albedo,spread,outgoing,nearBounce,intervalsA,intervalsB,resolved,frontChart.Depth,
+        foreach(var image in new[]{meterTiles[0],meterTiles[1],meterStops[0],meterStops[1],paneMap,field,scrollField,menuField,cursorFilm,cursorChart,fireChart,cursorOdd,cursorEven,occlusionMap,scatterDepth.Depth,sunLand.Depth,sunPose.Depth,lampLand.Depth,lampPose.Depth,fixedLamps.Depth,fixturePose.Depth,sunPose.Filtered,lampPose.Filtered,fixturePose.Filtered,listMap,geometry,albedo,spread,outgoing,nearBounce,intervalsA,intervalsB,resolved,frontChart.Depth,
             finishes,scattered,nearDirection,directionsA,directionsB,resolvedDirection,ceilingMap,ceilingScratch,roomRoutes,openings,roomReflect,wallSamples,wallLight,outsideMap,daylightSamples,overhead.Depth})
         {
             uint id=image.Id;

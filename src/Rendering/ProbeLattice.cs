@@ -49,15 +49,22 @@ internal sealed class ProbeLattice
         internal bool Keeps(int x,int y,int z,int side)=>side switch {
             0=>x<X-Positive.X,1=>x>=Negative.X,2=>y<Y-Positive.Y,3=>y>=Negative.Y,4=>z<Z-Positive.Z,_=>z>=Negative.Z};
 
-        // One physical radius for all six faces. Match the interval length
-        // to the node pitch. Changing the layer count preserves nearer bands.
+        // Use one spherical shell for all six faces. Short handoffs put
+        // adjacent parents almost sideways to the ray, darkening open sky.
+        // Start with three pitches and taper at the map scale so even the
+        // outer grid can contribute. Adding layers never moves closer bands.
         internal Layer(int level,Vector3 physical,bool windows,ProbeQuality q)
         {
             X=Y=q.Width>>level;Z=((q.Width/2)>>level)+1;Size=q.Face<<level;
             this.windows=windows;size=physical;
             float pitch=Math.Max(Math.Max(physical.X,physical.Y),2*physical.Z)/q.Width;
-            Near=pitch*((1<<level)-1);
-            Far=level==q.Levels-1?float.PositiveInfinity:pitch*((2<<level)-1);
+            float Radius(int index)
+            {
+                int stride=3*((1<<index)-1);
+                return pitch*stride/(1f+(float)stride/q.Width);
+            }
+            Near=Radius(level);
+            Far=level==q.Levels-1?float.PositiveInfinity:Radius(level+1);
             Clip(default);
         }
 

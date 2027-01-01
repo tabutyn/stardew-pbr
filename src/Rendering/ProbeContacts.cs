@@ -109,10 +109,8 @@ internal sealed partial class ProbeSolids
         var pigment=new Vector3(rgba&255,(rgba>>8)&255,(rgba>>16)&255)/255f;
         var material=art.MaterialAt(x,y);
         var n=art.ShadingNormal(x,y,scene.Frame.Reconstruction,art.LocalNormal(x,y));
-        n.Z/=lattice.Scale;
-        n=n.LengthSquared()>1e-8f?Vector3.Normalize(n):geometric;
-        if(MathF.Abs(Vector3.Dot(n,geometric))<.4f)n=geometric;
-        Add(index,new(point,art.IsFarmer?2:1),new(pigment,material.Metal),new(n,material.Rough));
+        float rough=SurfaceRadiometry.Finish(geometric,scene.Frame.Reconstruction.Normal(n),material.Rough);
+        Add(index,new(point,art.IsFarmer?2:1),new(pigment,material.Metal),new(geometric,rough));
     }
 
     void Panel(MountedPanel panel,float height,CeilingLamp lamp)
@@ -196,7 +194,7 @@ internal sealed unsafe partial class ShadowDevice
     sealed class SurfaceSheet
     {
         internal readonly Image Solids=new(){Scalar=true},Paint=new(),Light=new(){Half=true};
-        internal int Revision=-1,Count,Ceiling,Epoch;
+        internal int Revision=-1,Count,Ceiling,Epoch,Bottom,Top;
         internal WeakReference<ProbeSolids>? Source;
         internal ProbeRegion Region;
     }
@@ -226,14 +224,14 @@ internal sealed unsafe partial class ShadowDevice
     bool surfaceDirty;
     int geometryRevision;
     bool cameraReady;
-    readonly record struct Inputs(Vector3 Source,float CursorGain,Sky Sky,Vector3 Ambient,int Lamps,int ShadowPasses,ModelInstance[] Bodies,int Indirect,bool Shadows,bool Powered);
+    readonly record struct Inputs(Vector3 Source,float CursorGain,Sky Sky,Vector3 Ambient,int Lamps,int ShadowPasses,ModelInstance[] Bodies,int Indirect,bool Shadows,bool Powered,bool Relief,int Occlusion);
     Inputs lastInputs;
     Inputs SurfaceInputs(GpuFrame data)
     {
         var hash=new HashCode();
         foreach(var e in data.Fixtures)hash.Add(e);
         return new(data.CursorLight?data.Source:default,data.CursorGain,data.Sky,data.Ambient,hash.ToHashCode(),DepthPasses,data.Moving,
-            data.Settings.IndirectPercent,data.Shadows,ScreenPower(data));
+            data.Settings.IndirectPercent,data.Shadows,ScreenPower(data),data.Settings.NormalMaps,data.Settings.Occlusion);
     }
 
     internal long SurfaceTransferBytes {get;private set;}
@@ -250,6 +248,7 @@ internal sealed unsafe partial class ShadowDevice
     {
         if(sheet.Revision==geometryRevision)return;
         sheet.Count=map.Count;sheet.Ceiling=map.Ceiling;sheet.Region=map.Region;
+        sheet.Bottom=map.Bottom;sheet.Top=map.Top;
         bool paged=map.Sparse && map.Count>=524288;
         bool same=sheet.Source!=null && sheet.Source.TryGetTarget(out var old) && old==map;
         bool full=!same || sheet.Epoch<map.Layout;
@@ -300,7 +299,7 @@ internal sealed unsafe partial class ShadowDevice
     void BindSheet(SurfaceSheet sheet)
     {
         V4("activeRect",sheet.Region.Bounds);
-        triple(V("siteInfo"),sheet.Ceiling,0,0);
+        triple(V("siteInfo"),sheet.Ceiling,sheet.Bottom,sheet.Top);
         four(V("sourceSize"),geometry.W,geometry.H,sheet.Solids.W,sheet.Solids.H);
         triple(V("liveSize"),sheet.Light.W,sheet.Light.H,sheet.Count);
         VolumeBind(1,sheet.Paint);VolumeBind(0,sheet.Solids);VolumeBind(4,sheet.Light);
@@ -310,12 +309,14 @@ internal sealed unsafe partial class ShadowDevice
     // its visible texels. Static visibility survives changes to the cursor,
     // sunlight, camera or the incoming field.
     int panelRevision=-1;
+    bool panelRelief,panelShadows;
     int gatheredCycle=-1,gatheredLayout=-1,gatheredHeight=-1,gatheredEpoch;
     WeakReference<ProbeSolids>? gatheredSource;
     bool LightPanels(GpuFrame data,SurfaceSheet sheet)
     {
         if(!data.Fixtures.Any(e=>e.Ceiling))return false;
-        if(panelRevision==sheet.Revision)return true;
+        if(panelRevision==sheet.Revision && panelRelief==data.Settings.NormalMaps && panelShadows==data.Shadows)return true;
+        panelRelief=data.Settings.NormalMaps;panelShadows=data.Shadows;
         var lamp=data.Settings.Ceiling;
         var room=data.World!;
         var sources=room.Frame.World.Panels(lamp).Where(p=>data.Fixtures.Any(e=>
@@ -413,7 +414,9 @@ internal sealed unsafe partial class ShadowDevice
         use(volumeProgram);
         BindSheet(sheet);
         VolumeBind(2,volumePanes);VolumeBind(3,published);VolumeBind(10,outsideMap);
-        Receive(map,sheet.Light.W,sheet.Light.H,inputs.Indirect!=lastInputs.Indirect,stagger);
+        number(V("reliefOn"),inputs.Relief?1:0);
+        Receive(map,sheet.Light.W,sheet.Light.H,inputs.Indirect!=lastInputs.Indirect ||
+            inputs.Relief!=lastInputs.Relief || inputs.Occlusion!=lastInputs.Occlusion,stagger);
         lastInputs=inputs;
         bool panels=LightPanels(data,sheet);
         number(V("panelActive"),panels?1:0);

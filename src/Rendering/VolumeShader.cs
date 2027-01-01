@@ -66,16 +66,24 @@ vec4 trace(vec3 start,vec3 ray,float stop) {
         if(SAMPLE(holes,vec2((1.5+uv.x+16.*uv.y)/513.,row)).r<=.5)continue;
         cut=t;paneInset=abs(pane.w)-1.;anchor=pane.y;
     }
-    vec3 at=(start-low)/cells.w;
+    // Intersect the occupied height range before stepping bricks. The
+    // cutout ceiling and the sky are analytical endpoints, outside it.
+    float horiz=step(abs(ray.z),.000001);
+    float dz=mix(ray.z,1.,horiz);
+    vec2 slab=(low.z+siteInfo.yz-start.z)/dz;
+    float entry=horiz>.5?0.:max(0.,min(slab.x,slab.y)-.001/abs(dz));
+    float leave=horiz>.5?(start.z>=low.z+siteInfo.y && start.z<=low.z+siteInfo.z?last:-1.):max(slab.x,slab.y)+.001/abs(dz);
+    float until=min(min(stop,cut),min(leave,last));
+    vec3 at=(start+entry*ray-low)/cells.w;
     vec3 cell=min(cells.xyz-1.,floor(at)),delta=cells.w/max(abs(ray),vec3(.0000001));
-    vec3 edge=mix(at-cell,cell+1.-at,step(vec3(0.),ray))*delta;
-    float t=0.;
+    vec3 edge=entry+mix(at-cell,cell+1.-at,step(vec3(0.),ray))*delta;
+    float t=entry;
     float epsilon=.0005/max(.0001,max(abs(ray.x),max(abs(ray.y),abs(ray.z))));
     // A diagonal can cross each X, Y and Z plane. A fixed 1920-step
     // budget silently truncated rays on large maps.
     int steps=int(cells.x+cells.y+cells.z)+3;
     for(int i=0;i<steps;i++) {
-        if(t>=stop || t>=last || t>=cut || any(lessThan(cell,vec3(0.))) || any(greaterThanEqual(cell,cells.xyz)))break;
+        if(t>=until || any(lessThan(cell,vec3(0.))) || any(greaterThanEqual(cell,cells.xyz)))break;
         float material=occupied(cell);
         if(material<0.) {
             // Jump exactly to the first face of a known-empty 8^3 brick.
@@ -135,7 +143,7 @@ vec4 trace(vec3 start,vec3 ray,float stop) {
             return vec4(2.*s.x,s.y,-5000.,max(.00001,last));
         }
     }
-    if(params.y<.5 && ray.z>0.)return vec4(0.,0.,-4000.,last);
+    if(params.y<.5 && ray.z>0.)return vec4(0.,0.,-4000.,max(.00001,last));
     return vec4(0.);
 }
 // The previous completed field stores irradiance facing each of the
@@ -145,7 +153,7 @@ vec2 historyUV(vec2 p,float z) {
 }
 // Gather incident light at the oriented surface. The previous complete
 // generation stays fixed until all planes have finished.
-vec3 gatherSurface(vec3 pt,vec3 n) {
+vec3 gatherSurface(vec3 pt,vec3 face,vec3 n) {
     // An unobstructed sky is the analytic initial condition while the first
     // complete sweep arrives. Indoor ambientRGB is always zero.
     if(transport.w>.5 || params.w<.5 || !insideRect(pt.xy,lastRect))
@@ -153,12 +161,12 @@ vec3 gatherSurface(vec3 pt,vec3 n) {
     vec3 dims=vec3(fine.xy,fine.z-1.);
     vec3 stepSize=extent/dims;
     vec3 uvw=vec3(1.,1.,params.x);
-    vec3 normal=n/uvw;
+    vec3 normal=face/uvw;
     vec3 start=pt+normal*.3;
     vec3 pos=clamp((start-low-baseShift)/stepSize-vec3(.5,.5,0.),vec3(0.),fine-1.);
     vec3 base=floor(pos),frac=fract(pos);
     vec3 total=vec3(0.);
-    float weight=0.;
+    float weight=0.,eligible=0.;
     for(int i=0;i<8;i++){
         vec3 o=offsetAt(i);
         vec3 w=mix(1.-frac,frac,o);
@@ -167,7 +175,8 @@ vec3 gatherSurface(vec3 pt,vec3 n) {
         vec3 ind=base+o;
         vec3 end=low+baseShift+(ind+vec3(.5,.5,0.))*stepSize;
         vec3 ray=end-start;
-        if(dot((end-pt)*uvw,n)<-.001 || !insideRect(end.xy,lastRect))continue;
+        if(dot((end-pt)*uvw,face)<-.001 || !insideRect(end.xy,lastRect))continue;
+        eligible+=k;
         // The final point may lie on the emitting patch itself.
         if(length(ray)>.35 && trace(start,ray,.995).w>0.)continue;
         vec2 uv=(ind.xy+.5)/fine.xy;
@@ -181,7 +190,11 @@ vec3 gatherSurface(vec3 pt,vec3 n) {
         }
         weight+=k;total+=k*color;
     }
-    return total/max(.000001,weight);
+    // Rejected interpolation nodes are not extra occluders. The
+    // default already includes visibility along every path. Only
+    // deliberate exaggeration above the stock 200% adds contact contrast.
+    float visible=clamp(weight/max(.000001,eligible),0.,1.);
+    return total/max(.000001,weight)*pow(max(1.e-6,visible),.5*max(0.,transport.z-2.));
 }
 // Area preserving parameterization. Integrate directly over the emitting
 // region, without losing all samples on a thin strip or ring.
@@ -202,9 +215,11 @@ vec4 panelAt(vec2 p) {
     if(s.x+s.y*1024.>=liveSize.z)return vec4(0.);
     vec4 site=recordAt(s,0.);
     if(site.w==0. || site.w==3. || site.z>=panelInfo.y)return vec4(0.);
-    vec3 n=recordAt(s,2.).xyz*(mod(p.x,2.)>.5?-1.:1.);
+    vec4 face=recordAt(s,2.);
+    float side=mod(p.x,2.)>.5?-1.:1.;
+    vec3 n=detailNormal(face)*side;
     vec3 units=vec3(1.,1.,params.x);
-    vec3 origin=site.xyz+.19*n/units;
+    vec3 origin=site.xyz+.19*face.xyz*side/units;
     float irradiance=0.,visible=0.,weight=0.;
     for(int k=0;k<int(panelInfo.x);k++) {
         vec4 panel=SAMPLE(part,vec2(.5,(float(k)+.5)/panelInfo.x));
@@ -215,7 +230,7 @@ vec4 panelAt(vec2 p) {
             vec3 d=(source-site.xyz)*units;
             float d2=dot(d,d);
             float dw=panel.w*max(0.,dot(n,d))*d.z/max(.01,d2*d2);
-            if(dw<=0.)continue;
+            if(dw<=0. || dot(face.xyz,d)*side<=0.)continue;
             weight+=dw;
             // Stop on the incident side of the luminous texel.
             if(transport.y>.5 && trace(origin,source-origin,.9998).z!=0.)continue;
@@ -230,8 +245,9 @@ vec4 receiveAt(vec2 p) {
     if(s.x+s.y*1024.>=liveSize.z)return vec4(0.);
     vec4 info=recordAt(s,0.);
     if(info.w==0. || info.w==3.)return vec4(0.);
-    vec3 n=recordAt(s,2.).xyz*(mod(p.x,2.)>.5?-1.:1.);
-    return vec4(transport.x*gatherSurface(info.xyz,n),1.);
+    vec4 face=recordAt(s,2.);
+    float side=mod(p.x,2.)>.5?-1.:1.;
+    return vec4(transport.x*gatherSurface(info.xyz,face.xyz*side,detailNormal(face)*side),1.);
 }
 void exchange(vec2 p) {
     vec2 s=vec2(floor(.5*p.x),p.y);
@@ -294,6 +310,15 @@ vec4 join(vec2 pixel) {
     vec3 a=node(child,grid)+vec3(phase.xy,0.)+dir*band.x;
     if(any(lessThan(a,low)) || any(greaterThan(a,low+extent)))return vec4(0.);
     if(band.w>.5)return colorAt(trace(a,dir,1.e9),a);
+    float pitch=max(max(extent.x/grid.x,extent.y/grid.y),extent.z*params.x/(grid.z-1.));
+    // All parent branches share the central portion of the interval.
+    // Keep at least the full lateral offset of the furthest parent for
+    // reprojection. Coarse 1/2-pixel faces need all four directions.
+    float prefix=faceGrid.z<3.?0.:max(0.,band.y-band.x-1.5*pitch);
+    vec4 commonHit=prefix>0.?trace(a,dir,prefix):vec4(0.);
+    if(commonHit.w>0.)return colorAt(commonHit,a);
+    a+=dir*prefix;
+    if(any(lessThan(a,low)) || any(greaterThan(a,low+extent)))return vec4(0.);
     vec3 coord=clamp(child*.5-vec3(.25,.25,0.)+vec3((phase.xy-phase.zw)*parentGrid.xy/extent.xy,0.),vec3(0.),parentGrid-1.);
     vec3 base=floor(coord),f=fract(coord);
     vec4 sum=vec4(0.);
@@ -310,7 +335,8 @@ vec4 join(vec2 pixel) {
         for(int j=0;j<4;j++) {
             vec2 sub=2.*mod(pixel,faceGrid.z)+offsetAt(j).xy;
             vec2 uv=(sub+.5)/faceGrid.z-1.;
-            vec3 b=origin+axisRay(side,uv)*band.y;
+            vec3 ray=axisRay(side,uv);
+            vec3 b=origin+ray*band.y;
             // Each segment ends at the parent's exact subray origin.
             // Keep visibility per branch until after compositing.
             vec3 travel=b-a;
@@ -318,6 +344,11 @@ vec4 join(vec2 pixel) {
             // when the bracketing parent lies behind the near endpoint.
             if(dot(travel,dir*vec3(1.,1.,params.x*params.x))<=0.)continue;
             vec4 hit=trace(a,travel,1.);
+            // At an open boundary use the parent direction, never the
+            // vertical sign of the short connector to that parent.
+            if(params.y<.5 && (hit.z==-4000. || (hit.w<=0. &&
+               (any(lessThan(b,low)) || any(greaterThan(b,low+extent))))))
+                hit=vec4(0.,0.,ray.z>0.?-4000.:0.,1.);
             vec4 path=hit.w>0.?colorAt(hit,a):SAMPLE(farther,(tile+sub+.5)/(packing.z*vec2(6.,2.)));
             float weight=w*solid(uv);
             sum+=path*weight;

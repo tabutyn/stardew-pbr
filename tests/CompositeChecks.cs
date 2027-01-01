@@ -286,6 +286,39 @@ internal static unsafe class CompositeChecks
                 check(contacts>w*h*.90 && actorContacts>65,
                     $"reference-camera ground depth and moving ownership ({contacts} ground, {actorContacts} actor)");
                 check(materialErrors==0,$"registered ground finish differences: {materialErrors}");
+                // The camera can pan or reverse in either axis, with a separate
+                // moving patch. Compare retained CPU and GPU data to a
+                // fresh packet, including live fields rather than previews.
+                {
+                    int sw=w+24,sh=h+19;
+                    var scrollScene=new Scene(new Frame(sw,sh,Enumerable.Repeat((byte)161,sw*sh*3).ToArray(),new int[sw*sh],
+                        new[]{new Sprite(Kind.Ground,0,0,sw,sh)},Array.Empty<Vector2>()){Reconstruction=Reconstruction.Game});
+                    var scroll=new Lighting(scrollScene);
+                    var view=new LightWindow(w,h){Sky=Sky.Interior,Actors=poses,RequestedLantern=new Vector3(131,80,25)};
+                    long fullBytes=0,sent=0;
+                    bool same=true;
+                    foreach(var (dx,dy) in new[]{(0,0),(1,0),(1,9),(15,8),(2,1),(0,0)})
+                    {
+                        view.View=new(dx,dy,w,h,129,71);
+                        var scrollActors=dy is 9 or 1?Array.Empty<Cutout>():poses;
+                        view.Actors=scrollActors;
+                        scroll.PrepareLive(view);
+                        var next=scroll.Receivers(view,scrollActors,null,null);
+                        var start=actual.TransferBytes;
+                        actual.Composite(next,dest);
+                        var blended=Read(dest.Color);var addedLight=Read(dest.Emit);
+                        if(dx+dy>0){sent+=actual.TransferBytes-start;fullBytes+=(long)w*next.Rows*sizeof(Receiver);}
+                        var cold=new Lighting(scrollScene);
+                        var other=new LightWindow(w,h){View=view.View,Sky=view.Sky,Actors=scrollActors,RequestedLantern=view.RequestedLantern};
+                        cold.PrepareLive(other);
+                        var rebuilt=cold.Receivers(other,scrollActors,null,null);
+                        same&=next.Data.AsSpan(0,w*h).SequenceEqual(rebuilt.Data.AsSpan(0,w*h));
+                        // Force a new upload on the reference device only.
+                        gpu.Composite(rebuilt,dest);
+                        same&=Read(dest.Color).SequenceEqual(blended) && Read(dest.Emit).SequenceEqual(addedLight);
+                    }
+                    check(same && sent<fullBytes/3,$"two-axis camera scroll matches a cold rebuild with a moving actor ({sent} vs {fullBytes} bytes)");
+                }
                 // A live tracker may reuse its array while replacing one tree.
                 var original=poses[0];
                 var stationary=packet.Landscape;
@@ -769,7 +802,12 @@ internal static unsafe class CompositeChecks
             }
             finally{GpuComposite.Stop();}
             ProbeChecks.Hardware(gpu,dest.Color,Read,check,bench,host);
-            if(!bench)return;
+            if(!bench)
+            {
+                foreach(var mode in new[]{"sky-ao","sky-across-shift-ao"})
+                    SkyStudy.Run(gpu,dest.Color,host,new[]{"",mode,"4x64x5"},check);
+                return;
+            }
             frame.Preview=false;
             var relief=new MeshBuilder();
             for(int y=0;y<22;y++)for(int x=0;x<12;x++)

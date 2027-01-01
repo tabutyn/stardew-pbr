@@ -65,7 +65,7 @@ internal static class ProbeChecks
         var cloth=Enumerable.Range(sites.FixedCount,sites.Count-sites.FixedCount).Where(i=>sites.PaintData[i*4].W==2).ToArray();
         var finish=actor.MaterialAt(8,11);
         check(cloth.Length>=100 && finish.Metal<.1f && cloth.All(id=>
-            sites.PaintData[id*4+1].W==finish.Metal && sites.PaintData[id*4+2].W==finish.Rough),
+            sites.PaintData[id*4+1].W==finish.Metal && Math.Abs(SurfaceRadiometry.Roughness(sites.PaintData[id*4+2].W)-finish.Rough)<.002f),
             "the probe sheet and both cameras use the actual cloth finish on the farmer");
         var handle=actor.SurfaceFinish(actor.Pixel(8,11),true);
         check(handle.Metal>.8f && SurfaceRadiometry.Reflectance(.75f,finish.Metal)>
@@ -76,6 +76,15 @@ internal static class ProbeChecks
             return r>=0 && r<=.96f && r<=v && MathF.Pow(r,8)<1 &&
                 (v>.88f || MathF.Abs(SurfaceRadiometry.Display(SurfaceRadiometry.Linear(v))-v)<.00001f);
         }),"linear diffuse bounces dissipate energy and the display round trips sRGB below its shoulder");
+        check(Enumerable.Range(0,256).All(i=>{
+            float r=i/255f;
+            var plane=Vector3.UnitX;
+            var detail=Vector3.Normalize(new Vector3(1,.4f,(i-128)/100f));
+            float word=SurfaceRadiometry.Finish(plane,detail,r);
+            return word<0 && MathF.Abs(SurfaceRadiometry.Roughness(word)-r)<.00001f &&
+                   SurfaceRadiometry.Finish(plane,-detail,r)==word &&
+                   SurfaceRadiometry.Finish(plane,plane,r)==r && SurfaceRadiometry.Finish(plane,Vector3.UnitZ,r)==r;
+        }),"detail normals preserve every roughness byte, face the triangle side and never turn a floor into a wall");
         var overlay=actor.Snapshot();
         packet.Begin(scene,new[]{actor,overlay},w,h,default,Sky.Interior,default,Vector3.UnitZ,true);
         sites.Update(packet);
@@ -207,7 +216,8 @@ internal static class ProbeChecks
         check(tested>0,$"all six spherical near boundaries preserve valid corner rays across shifted grids ({tested} skipped rows)");
         var a=new ProbeLattice(1536,1280,-256,512,Reconstruction.Game.ZScale,false);
         var b=new ProbeLattice(1536,1280,-256,512,Reconstruction.Game.ZScale,false,new(4,128,4));
-        check(a.Layers[0].Far==12 && a.Layers[1].Far==36 && a.Layers[2].Far==84 &&
+        check(a.Layers[0].Far is >34 and <36 && a.Layers[^1].Near<.61f*a.Span.X &&
+            a.Layers.All(l=>l.Near<l.Far && l.FaceCount>0) &&
             a.Layers.Take(4).Select(l=>l.Near).SequenceEqual(b.Layers.Select(l=>l.Near)),
             "changing layer count extends the physical far field without moving close intervals");
     }
@@ -554,7 +564,10 @@ internal static class ProbeChecks
         light.Data[nearGel]=floorReceiver with {Position=new(160.5f,101.5f,4,1)};
         var high=FieldImage(true);
         light.Moving=Array.Empty<ModelInstance>();
-        check(high[nearGel]==FieldImage(true)[nearGel],"slime scatter cannot climb onto a raised wall cap");
+        uint bareCap=FieldImage(true)[nearGel];
+        // The body still masks the lamp and can subtract one rounding
+        // step of reflected light from the cap. No channel may gain.
+        check(NoGain(high[nearGel],bareCap) && SameByte(high[nearGel],bareCap),$"slime scatter cannot climb onto a raised wall cap ({high[nearGel]:x8}/{bareCap:x8})");
         light.Data[nearGel]=floorReceiver;
         // This thin partition is absent from the coarse terrain field.
         // The ceiling depth must block it with or without a moving map.

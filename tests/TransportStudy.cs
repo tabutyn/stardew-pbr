@@ -12,6 +12,7 @@ internal static unsafe class TransportStudy
     {
         if(args.Length<2)throw new ArgumentException("Specify output folder and one or more grids, e.g. 4x128x7");
         Directory.CreateDirectory(args[0]);
+        if(args[1].StartsWith("sky",StringComparison.Ordinal)){SkyStudy.Run(gpu,target,host,args);return;}
         const int w=320,h=180;
         var saved=RenderSettings.Current;
         var sync=(delegate* unmanaged<void>)host.Get("Finish");

@@ -23,6 +23,10 @@ internal sealed partial class ProbeSolids
     internal int ActiveCount=>Count-unused.Count-liveFree.Count;
     internal int Retained {get;private set;}
     internal readonly int X,Y,Z;
+    // Conservative bounds over inserted voxels. Retired entries may keep
+    // this slab wider but can never cause a newly placed body to be skipped.
+    internal int Bottom {get;private set;}=int.MaxValue;
+    internal int Top {get;private set;}=int.MinValue;
     internal readonly int BX,BY;
     internal readonly bool Sparse;
     internal float[] Cells;
@@ -151,6 +155,8 @@ internal sealed partial class ProbeSolids
     // Store brick numbers, so the floating point index stays exact.
     int Cell(int x,int y,int z)
     {
+        Bottom=Math.Min(Bottom,z);
+        Top=Math.Max(Top,z+1);
         if(!Sparse)return x+X*(y+Y*z);
         int i=(x>>3)+BX*((y>>3)+BY*(z>>3));
         if(Cells[i]==0)
@@ -217,16 +223,18 @@ internal sealed partial class ProbeSolids
         if((uint)x<X && (uint)y<Y)
         {
             int i=y*X+x;
+            bool visible=(f.Owner[i]==owner || owner<0) && MathF.Abs(scene.Height[i]-p.Z)<1.25f &&
+                MathF.Abs(Vector3.Dot(f.Reconstruction.Normal(scene.SurfaceNormal[i]),n))>.45f;
             if(f.World.Objects.TryGetValue(owner,out var asset) && asset.Paint.Pixel(x,y) is uint paint && paint!=0)
                 tint=Color(paint);
-            else if(f.Owner[i]==owner || MathF.Abs(scene.Height[i]-p.Z)<1.25f &&
-                Vector3.Dot(Vector3.Abs(scene.SurfaceNormal[i]),Vector3.Abs(n))>.4f)
-            {
-                tint=new Vector3(f.Rgb[i*3],f.Rgb[i*3+1],f.Rgb[i*3+2])/255;
-                var mat=scene.Materials[i];
-                metal=mat.Metal;rough=mat.Rough;
-            }
+            else if(visible || owner>=0 && f.Owner[i]==owner)tint=new Vector3(f.Rgb[i*3],f.Rgb[i*3+1],f.Rgb[i*3+2])/255;
             else if(axis==2 && (f.Underlay?[i]??0) is uint under && under!=0)tint=Color(under);
+            if(visible)
+            {
+                var mat=scene.Materials[i];
+                metal=mat.Metal;
+                rough=SurfaceRadiometry.Finish(n,f.Reconstruction.Normal(scene.Normal[i]),mat.Rough);
+            }
         }
         bool front=f.World.RoomTrim.TryGetValue(owner,out var edge) && !edge.Rear;
         Add(index,new(p,Finish(owner,x,y,front?7:axis==2 && MathF.Abs(p.Z)<.5f?4:5)),new(tint,metal),new(n,rough),owner,xy,z);

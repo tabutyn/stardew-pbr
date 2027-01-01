@@ -67,7 +67,15 @@ internal sealed partial class ProbeSolids
             int id=frame.Owner[i];
             if((uint)id>=scene.Proxies.Length)continue;
             ref readonly var proxy=ref scene.Proxies[id];
-            if(proxy.Form is Form.Plane or Form.Water or Form.Bank or Form.Cliff or Form.Plateau)continue;
+            if(proxy.Form is Form.Plane or Form.Water or Form.Bank or Form.Cliff or Form.Plateau)
+            {
+                // A dry painted bank may still belong to a water tile. Only
+                // the actual animated water film has its own optical path.
+                // Likewise a steep sliver can miss the dominant-axis raster.
+                bool edge=frame.Sprites[id].Kind==Kind.Water && scene.Water?.ReceivesLight(i)!=true;
+                if(!edge && (frame.Sprites[id].Kind!=Kind.Ground ||
+                    MathF.Abs(scene.SurfaceNormal[i].Z)>.65f))continue;
+            }
             // Cutaway trim has its own physical return, never fill gaps in it.
             if(frame.World.RoomTrim.ContainsKey(id))continue;
             if(proxy.Mesh?.WorldFaces is {Length:0} && !frame.World.TorchFlames.Contains(id))continue;
@@ -100,7 +108,8 @@ internal sealed partial class ProbeSolids
                 var ink=frame.Rgb;
                 var dye=new Vector3(ink[i*3],ink[i*3+1],ink[i*3+2])/255;
                 var m=scene.Materials[i];
-                Add(ix,new(p,Finish(id,u,v,5)),new(dye,m.Metal),new(n,m.Rough),id,xy,z);
+                var rough=SurfaceRadiometry.Finish(n,frame.Reconstruction.Normal(scene.Normal[i]),m.Rough);
+                Add(ix,new(p,Finish(id,u,v,5)),new(dye,m.Metal),new(n,rough),id,xy,z);
             }
         }
     }

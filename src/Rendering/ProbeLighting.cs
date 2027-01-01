@@ -276,6 +276,7 @@ internal sealed unsafe partial class ShadowDevice
         transform(P("movingMatrix"),1,0,(float*)&moving);
         triple(P("movingInfo"),dynamicSun?.Bias??-1,fixturePose.Tinted?1:0,0);
         number(P("screensOn"),ScreenPower(data)?1:0);
+        number(P("reliefOn"),data.Settings.NormalMaps?1:0);
         Set("solarBeam",data.Sky.Beam);Set("solarDir",data.Sky.Direction);
         // Native contacts receive skylight through the hemisphere integral.
         // Adding an ambient term here would relight fully occluded surfaces.
