@@ -207,8 +207,8 @@ internal sealed partial class InteriorBuilder
                 // Only unclaimed collision stamps can establish a course.
                 // A registered shelf can sit against a real wall, but the
                 // shelf itself supplies no evidence of a wall at its toe.
-                bool folded=Source(buildings,x,y) is { } upright && sites.PanelAt(x,y,upright)!=null ||
-                    Source(back,x,y) is { } panel && sites.PanelAt(x,y,panel)!=null;
+                bool folded=Source(buildings,x,y) is { } upright && sites.InDrawing(x,y,upright) ||
+                    Source(back,x,y) is { } panel && sites.InDrawing(x,y,panel);
                 layout[x,y]=folded || Owner(block,x,y)!=null || Owner(floorTile,x,y)!=null ||
                     Has(block,"Passable") || Has(block,"Action") || Has(floorTile,"TouchAction")?IndoorWall.Stamp.Opening:
                     Perimeter?.Caps.ContainsKey((x,y))==true || IndoorWall.TrimTile(Index(front,x,y))?IndoorWall.Stamp.Trim:
@@ -394,6 +394,8 @@ internal sealed partial class InteriorBuilder
                     wall=mounts.GetValueOrDefault((x,y),new(x*16,y*16,x*16+16,end));
                     mounts.TryAdd((x,y),wall.Value);
                 }
+                if(sites.InDrawing(x,y,key) && asset.Crown.All(first=>first==16))
+                    floor.Remove((x,y));
                 var fold=sites.PanelAt(x,y,key);
                 if(fold!=null)
                 {
@@ -488,7 +490,7 @@ internal sealed partial class InteriorBuilder
         }
         ReadLinings(map,Pixels);
         LineMotifs(map,Pixels);
-        if(Perimeter is not { } plan)return;
+        if(Perimeter==null && !HasWalls)return;
         // Opaque matte stamps mask the unused part of the original
         // rectangular map. A painted floor below one is still outside.
         var blank=new Dictionary<RoomKey,bool>();
@@ -511,7 +513,8 @@ internal sealed partial class InteriorBuilder
                         exterior[(x,y)]=Array.ConvertAll(mask,p=>p>>24==255 &&
                             RoomBorder.Matte(part.Asset.Key,(byte)p,(byte)(p>>8),(byte)(p>>16)));
                 }
-                if(part.Standing || part.Trim!=null || part.Fixture!=null || !part.Asset.Full)continue;
+                if(part.Standing || part.Trim!=null || part.Fixture!=null || !part.Asset.Full ||
+                    Perimeter==null && !part.Asset.Key.Mural)continue;
                 var key=part.Asset.Key;
                 if(!blank.TryGetValue(key,out bool outside))
                 {
@@ -523,6 +526,7 @@ internal sealed partial class InteriorBuilder
                 if(outside){floor.Remove((x,y));break;}
             }
         }
+        if(Perimeter is not { } plan)return;
         LinePanels(map,plan,Pixels);
         foreach(var (x,y) in plan.Partitions)
         {

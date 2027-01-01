@@ -88,7 +88,8 @@ internal sealed class RoomFinishes
                 for(int v=0;v<16;v++)
                 for(int u=0;u<4;u++)
                 {
-                    int x=fold.Edge==0?u:15-u;
+                    var (edge,step)=fold.Edge!.Value;
+                    int x=Math.Clamp(edge+step*u,0,15);
                     if(!fold.Solid.Hit(x,v,out float z,out var n) || n.Y<=0)continue;
                     samples[((int)z,u)]=ink.Pixel(ink.Left+x,ink.Y-16+v);
                     foot=Math.Max(foot,part.Y*16+v+1+(int)z);

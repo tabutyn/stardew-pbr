@@ -8,7 +8,15 @@ internal sealed record RoomDrawing(Design Model,int Columns,params int[] Tiles)
     static RoomDrawing Back(int width,int thickness,int[] stamps,params RoomFold.Point[] sections)
     {
         var drawing=new RoomDrawing(Design.RoomWall,width,stamps);
-        drawing.Fold=new RoomFold(drawing,thickness,sections);
+        drawing.fold=new(()=>new(drawing,thickness,sections));
+        return drawing;
+    }
+
+    static RoomDrawing Crown(RoomKey origin,int width,int rows,int depth,RoomFold.Riser? riser,params (int X,int Foot)[] plan)
+    {
+        var stamps=Enumerable.Range(0,width*rows).Select(i=>origin.Tile+i%width+i/width*origin.Columns).ToArray();
+        var drawing=new RoomDrawing(Design.RoomWall,width,stamps);
+        drawing.fold=new(()=>RoomFold.Trace(drawing,origin,depth,riser,plan));
         return drawing;
     }
 
@@ -49,12 +57,21 @@ internal sealed record RoomDrawing(Design Model,int Columns,params int[] Tiles)
             new(157,10,96),new(160,10,99),new(192,42,131)),
         Motif(Design.RoomProjector),Motif(Design.RoomFilmReel)
     };
+    static readonly RoomDrawing[] Monitors={
+        Crown(new("qinutroom_tilesheet",14,0),14,5,4,null,
+            (17,80),(32,65),(76,65),(85,56),(147,56),(156,65),(209,65),(224,80))
+    };
+    static readonly RoomDrawing[] Stage={
+        Crown(new("mermaid_house_tiles",9,0),9,7,4,new(96,112),(11,80),(30,61),(114,61),(133,80))
+    };
     static readonly RoomDrawing[] Lobby={Motif(Design.RoomPrizeMachine),Motif(Design.RoomLounge)};
     static readonly RoomDrawing[] Prints={Motif(Design.RoomPrintBaths),Motif(Design.RoomEnlarger)};
     static readonly RoomDrawing[] Wharf={Motif(Design.RoomTicketMachine)};
     static readonly RoomDrawing[] Bamboo={Motif(Design.RoomWindowLadder),Motif(Design.RoomReedJar),Motif(Design.RoomOchreJar)};
     internal static RoomDrawing[]? For(string sheet,int columns)=>(sheet,columns) switch {
         ("towninterior",32)=>Canvas,
+        ("qinutroom_tilesheet",14)=>Monitors,
+        ("mermaid_house_tiles",9)=>Stage,
         ("boattunneltiles",10)=>Wharf,
         ("darkroom_tiles",7)=>Prints,
         ("movietheater_tilesheet",16)=>Lobby,
@@ -65,7 +82,8 @@ internal sealed record RoomDrawing(Design Model,int Columns,params int[] Tiles)
         _=>null
     };
 
-    internal RoomFold? Fold {get; private set;}
+    Lazy<RoomFold>? fold;
+    internal RoomFold? Fold=>fold?.Value;
     internal readonly int Anchor=Array.FindIndex(Tiles,i=>i>=0);
     internal int Rows=>Tiles.Length/Columns;
     internal bool Contains(int u,int v,int tile)=>(uint)u<Columns && (uint)v<Rows &&

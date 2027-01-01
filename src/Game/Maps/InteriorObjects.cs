@@ -16,6 +16,8 @@ internal sealed partial class MapBuildings
     }
 
     readonly Dictionary<(int X,int Y,RoomKey Source),RoomFold.Panel> mural=new();
+    readonly HashSet<(int X,int Y,RoomKey Source)> drawingsAt=new();
+    internal bool InDrawing(int x,int y,RoomKey source)=>drawingsAt.Contains((x,y,source));
     internal RoomFold.Panel? PanelAt(int x,int y,RoomKey source)=>mural.GetValueOrDefault((x,y,source));
 
     // A drawing must match by source index and stride. Its position
@@ -41,9 +43,11 @@ internal sealed partial class MapBuildings
                 for(int i=0;i<stamp.Tiles.Length;i++)
                 {
                     int t=stamp.Tiles[i];
-                    if(fold.Find(t) is not { } panel)continue;
+                    if(t<0)continue;
                     var key=new RoomKey(IndoorWall.AtlasKey(sheet.ImageSource),sheet.SheetWidth,t);
-                    mural[(x+i%stamp.Columns,y+i/stamp.Columns,key)]=panel;
+                    var at=(x+i%stamp.Columns,y+i/stamp.Columns,key);
+                    drawingsAt.Add(at);
+                    if(fold.Find(t) is { } panel)mural[at]=panel;
                 }
                 continue;
             }

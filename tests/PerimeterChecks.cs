@@ -408,6 +408,22 @@ internal static class PerimeterChecks
             Vertices(2).Contains(new(0,16,26)) && Vertices(4).Contains(new(16,16,26)) &&
             arc.Tiles.Where(i=>fold.Find(i)!=null).SelectMany(Vertices).All(p=>p.Z>=0 && p.Z<=26.001f),
             "a curved crown holds its height and the floor runs to both ends of the curve");
+        var stage=RoomDrawing.For("mermaid_house_tiles",9)!.Single(s=>s.Fold!=null);
+        fold=stage.Fold!;
+        check(!fold.Find(9)!.Solid.Hit(8,15,out _,out _) &&
+            fold.Find(9)!.Solid.Hit(11,14,out _,out _) &&
+            fold.Find(4)!.Solid.Hit(7,11,out float crest,out var flat) && flat==Vector3.UnitZ && crest==62,
+            "painted bevels control the stage corner, not the extent of its opaque Back tile");
+        check(fold.Find(31)!.Solid.Hit(8,12,out float upright,out var wall) && upright>16 && wall==Vector3.UnitY &&
+            fold.Find(49)!.Solid.Hit(8,6,out float deck,out var floor) && deck==16 && floor==Vector3.UnitZ &&
+            fold.Find(58)!.Solid.Hit(8,8,out float lamp,out var face) && lamp>0 && lamp<16 && face==Vector3.UnitY &&
+            Vertices(58).Any(p=>p.Z==0) && Vertices(58).Any(p=>p.Z==16),
+            "a raised stage joins the rear wall to a vertical apron and seats it on the floor");
+        fold=RoomDrawing.For("qinutroom_tilesheet",14)!.Single(s=>s.Fold!=null).Fold!;
+        check(fold.Find(18)!.Solid.Hit(9,5,out _,out _) && !fold.Find(18)!.Solid.Hit(9,2,out _,out _) &&
+            fold.Find(60)!.Solid.Hit(9,0,out _,out _) && fold.Find(16)!.Solid.Hit(5,6,out _,out _) &&
+            fold.Find(25)!.Solid.Hit(5,6,out _,out _),
+            "a narrow black frame joins the display to both wings while the outer matte stays clear");
         foreach(var profile in Builder.Rooms.Values.Where(p=>p.Motif!=null))
         {
             var shape=Builder.Make(profile.Id,profile.Width,profile.Height,profile.Depth);

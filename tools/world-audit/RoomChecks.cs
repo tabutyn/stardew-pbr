@@ -33,6 +33,16 @@ internal static class RoomChecks
                 if(asset.Upright.Hit(i,j,out _,out _)!=(alpha>=128))
                     throw new InvalidDataException($"{key} coverage mismatch at {i},{j}");
             }
+            for(int i=0;i<16;i++)
+            {
+                int j=0;
+                for(;j<16;j++)
+                {
+                    int k=4*((v+j)*art.Width+u+i);
+                    if(art.Bytes[k+3]>=128 && !RoomBorder.Matte(key,art.Bytes[k],art.Bytes[k+1],art.Bytes[k+2]))break;
+                }
+                if(asset.Crown[i]!=j)throw new InvalidDataException($"{key} wrong painted edge in column {i}");
+            }
             if(asset.Overlay!=(painted && asset.Faces.Length==0))
                 throw new InvalidDataException($"{key} has inconsistent translucent paint");
             count++;
@@ -345,19 +355,28 @@ internal static class RoomChecks
                     for(int i=0;i<16;i++)
                     {
                         int p=4*((v+j)*art.Width+u+i);
-                        // A black line under the cornice may outline a
-                        // curtain, door or foot. Only the continuous matte
-                        // above the first pigment is outside the drawing.
-                        bool Pigment(int k)=>art.Bytes[k+3]>=128 &&
-                            !RoomBorder.Matte(key,art.Bytes[k],art.Bytes[k+1],art.Bytes[k+2]);
-                        bool drawn=Pigment(p);
-                        for(int row=y;!drawn && art.Bytes[p+3]>=128 && row>=0;row--)
+                        // A black border can be artwork. Work back to
+                        // the first painted row of the assembled panel.
+                        int Top(int dx)
                         {
-                            if(!folds.TryGetValue((x,row,key.Sheet),out var src))break;
-                            int left=src.Tile%src.Columns*16,top=src.Tile/src.Columns*16;
-                            for(int r=row==y?j-1:15;r>=0 && !drawn;r--)
-                                drawn=Pigment(4*((top+r)*art.Width+left+i));
+                            int col=x*16+i+dx;
+                            if(col<0)return int.MaxValue;
+                            int first=int.MaxValue;
+                            for(int row=y;row>=0;row--)
+                            {
+                                if(!folds.TryGetValue((col/16,row,key.Sheet),out var src))break;
+                                int ink=RoomSprite.Get(src).Crown[col%16];
+                                if(ink<16)first=row*16+ink;
+                            }
+                            return first;
                         }
+                        int roof=Top(0);
+                        if(roof>y*16+j)
+                        {
+                            int joined=Math.Max(Top(-1),Top(1));
+                            if(joined<int.MaxValue && roof-joined>=8)roof=joined;
+                        }
+                        bool drawn=art.Bytes[p+3]>=128 && roof<=y*16+j;
                         if(drawn && piece.Fixture!=null &&
                             scene.Frame.World.Paint[surface.Owner].Pixel(x*16+i,y*16+j)>>24<128)
                             Fail($"missing backing behind fixture ({i},{j})");

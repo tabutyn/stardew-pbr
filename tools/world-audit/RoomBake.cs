@@ -43,6 +43,8 @@ internal static class RoomBake
                 int Alpha(int x,int y)=>art.Bytes[4*((v+y)*art.Width+u+x)+3];
                 bool pane=key.Sheet=="towninterior" && GlassRoomArt.Pane(key.Tile);
                 byte[,] mask=new byte[16,16];
+                var crown=new byte[16];
+                Array.Fill(crown,(byte)16);
                 int bottom=0;
                 bool painted=false;
                 for(int y=0;y<16;y++)
@@ -52,6 +54,8 @@ internal static class RoomBake
                     painted|=a!=0;
                     if(a<128)continue;
                     int p=4*((v+y)*art.Width+u+x);
+                    if(crown[x]==16 && !RoomBorder.Matte(key,art.Bytes[p],art.Bytes[p+1],art.Bytes[p+2]))
+                        crown[x]=(byte)y;
                     mask[x,y]=pane && GlassRoomArt.Glazing(art.Bytes[p],art.Bytes[p+1],art.Bytes[p+2])?(byte)2:(byte)1;
                     bottom=y+1;
                 }
@@ -75,12 +79,35 @@ internal static class RoomBake
                 writer.Write(key.Sheet);writer.Write(key.Columns);writer.Write(key.Tile);
                 writer.Write((byte)inset);writer.Write(painted && bottom==0);
                 writer.Write((ushort)(vertices.Count/7));writer.Write(vertices.ToArray());
+                writer.Write(crown);
+                writer.Write(key.Mural);
+                if(key.Mural)WriteFloor(writer,key,art,u,v);
             }
             WriteReturns(writer);
             WriteBoards(writer,keys,sheets);
         }
         File.WriteAllBytes(path,stream.ToArray());
         Console.WriteLine($"Baked {keys.Count} interior sprites");
+    }
+
+    // Follow the outside of a mural, leaving the black linework
+    // between the two painted edges intact. Store scanline runs only
+    // on sheets which supply their own continuous floor drawing.
+    static void WriteFloor(BinaryWriter writer,RoomKey key,Sheet art,int u,int v)
+    {
+        for(int y=v;y<v+16;y++)
+        {
+            bool Ink(int x)
+            {
+                int k=4*(y*art.Width+x);
+                return art.Bytes[k+3]>=128 && !RoomBorder.Matte(key,art.Bytes[k],art.Bytes[k+1],art.Bytes[k+2]);
+            }
+            int left=0,right=art.Width;
+            while(left<right && !Ink(left))left++;
+            while(right>left && !Ink(right-1))right--;
+            writer.Write((byte)Math.Clamp(left-u,0,16));
+            writer.Write((byte)Math.Clamp(right-u,0,16));
+        }
     }
 
     // Extract each timber footprint from its own painted band. The opaque

@@ -8,6 +8,7 @@ namespace StardewPBR;
 // identify a drawing of it. Neither the room nor the neighbors are keys.
 internal readonly record struct RoomKey(string Sheet,int Columns,int Tile)
 {
+    internal bool Mural=>(Sheet,Columns) is ("mermaid_house_tiles",9) or ("qinutroom_tilesheet",14);
     internal bool Paper=>Sheet=="walls_and_floors" && Columns==16 && Tile<336;
     // The timber end panels replace the last wallpaper row on Buildings.
     internal bool PanelFoot=>Sheet=="farmhouse_tiles" && Columns==12 && Tile is 204 or 205 or 206;
@@ -28,7 +29,8 @@ internal sealed class RoomSprite
     internal readonly RoomKey Key;
     // Source XY, origin at bottom left. Upright is a rigid quarter turn
     // of these same triangles, cached for the CPU contact/lighting API.
-    internal readonly Facet[] Faces,Floor;
+    internal readonly Facet[] Faces;
+    internal Facet[] Floor {get;private set;}
     internal readonly int Inset;
     internal readonly bool Overlay,Glazed,Full;
     readonly Lazy<Structure> vertical;
@@ -46,6 +48,26 @@ internal sealed class RoomSprite
             model.StampUprightEdges();
             return model;
         });
+    }
+
+    void ClipFloor(BinaryReader reader)
+    {
+        var runs=reader.ReadBytes(32);
+        if(!Full)return;
+        var patches=new List<Facet>();
+        for(int y=0;y<16;)
+        {
+            int left=runs[2*y],right=runs[2*y+1],top=y++;
+            while(y<16 && left==runs[2*y] && right==runs[2*y+1])y++;
+            if(left>=right)continue;
+            if(top==0 && y==16 && left==0 && right==16)return;
+            var a=new Vector3(left,top-16,0);var b=new Vector3(right,y-16,0);
+            patches.Add(new(a,new(right,top-16,0),b,Vector3.UnitZ));
+            patches.Add(new(b,new(left,y-16,0),a,Vector3.UnitZ));
+        }
+        // A completely black stamp can still be selected in the Atlas.
+        // The room's exterior mask omits it from the floor.
+        if(patches.Count>0)Floor=patches.ToArray();
     }
 
     // Only the outer cuts of the board drawings have end grain.
@@ -72,7 +94,10 @@ internal sealed class RoomSprite
     internal static IEnumerable<RoomSprite> All=>assets.Value.Values;
     internal static RoomSprite? Find(RoomKey key)=>assets.Value.GetValueOrDefault(key);
     internal static RoomSprite Get(RoomKey key)=>Find(key)??throw new InvalidDataException($"Unbaked interior source {key}");
-    internal const int Version=4;
+    // First painted row of each column, excluding the opaque matte.
+    // A drawing assembles these strips only after a full stamp match.
+    internal byte[] Crown {get;private init;}=Array.Empty<byte>();
+    internal const int Version=5;
     readonly Dictionary<(int Height,Board Socket),Facet[]> timber=new();
     static readonly Dictionary<Trim,(int Back,int Front,Facet[] Faces)> returns=new();
 
@@ -124,7 +149,9 @@ internal sealed class RoomSprite
             var faces=new Facet[reader.ReadUInt16()];
             Vector3 Point()=>new(reader.ReadByte(),reader.ReadByte()-16,0);
             for(int j=0;j<faces.Length;j++)faces[j]=new(Point(),Point(),Point(),Vector3.UnitZ,reader.ReadBoolean());
-            result.Add(key,new(key,faces,inset,overlay));
+            var sprite=new RoomSprite(key,faces,inset,overlay){Crown=reader.ReadBytes(16)};
+            if(reader.ReadBoolean())sprite.ClipFloor(reader);
+            result.Add(key,sprite);
         }
         int sockets=reader.ReadInt32();
         for(int i=0;i<sockets;i++)
