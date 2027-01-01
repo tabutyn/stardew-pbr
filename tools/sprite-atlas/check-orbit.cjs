@@ -205,6 +205,20 @@ async function view(yaw,changes={},rebuild=false){
   const bed=Buffer.from(await tunnel.arrayBuffer()),swatches=new Set();
   for(let y=306;y<320;y++)for(let x=345;x<370;x++)swatches.add(bed.readUInt32LE((y*485+x)*4));
   assert(swatches.size>12,'the bed beneath the arch lost the sleepers and rails');
+  // Both the roof and the crate below are painted on tile 1180.
+  // Check independent surfaces in the rotated view. A flat composite
+  // of the same source pixels passes a head-on color comparison.
+  const platform={map:'Railroad',x:674,y:651,z:21,zoom:1.375,yaw:31,pitch:31,
+    season:1,changes:{},width:560,height:355,anchorX:280,anchorY:177.5,terrainOnly:true};
+  const station=await post('/render',platform),slab=Buffer.from(await station.arrayBuffer());
+  const sampleSite=async (x,y)=>(await post('/pick',{frame:+station.headers.get('X-Frame'),x,y})).json();
+  const crate=await sampleSite(353,210),boards=await sampleSite(354,226),roof=await sampleSite(326,135);
+  assert(Math.abs(boards.z-3)<.01 && crate.z>boards.z+5 && crate.z<20 && roof.z>42,
+    'the crate and platform roof must be independent surfaces above the boards');
+  const red=(x,y)=>slab[4*(y*platform.width+x)];
+  assert(red(353,210)<120 && red(354,226)>125 && red(326,135)>135,
+    'the platform must show the dark crate, lit deck and a separate roof');
+  console.log('PASS mixed station roof, raised crate and deck visible from the side');
   // Rotating away from the source camera exposes joints hidden at yaw 0.
   // Keep the background test inside the rock and track silhouettes. A
   // two-pixel square or a run of three is a visible break even if all

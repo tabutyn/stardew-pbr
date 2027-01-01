@@ -540,6 +540,15 @@ internal static class OrbitArt
             }
             if(scene.Proxies[f.Owner[i]].Form==Form.Plane || f.Sprites[f.Owner[i]].Kind==Kind.Ridge)return Rgb(f,i);
             if(f.Underlay?[i] is uint ground && ground!=0)return ground;
+            // Orbit can reveal the floor behind a prop. A capture
+            // carries its underlay, while the static reader also has
+            // the original level-zero stamp at the same map pixel.
+            if(f.TerrainSprites is { } map)
+            {
+                int u=x+f.Area.X,v=y+f.Area.Y;
+                if(map.BackFloor(u/16,v/16) is { } soil &&
+                    soil.Color((v&15)*16+(u&15)) is uint c && c>>24==255)return c;
+            }
             if(f.Sprites[f.Owner[i]].Design==Design.MapTownFountain && f.Underlay is { } floor)
             {
                 // The basin's painted water replaces its Back tiles.

@@ -203,7 +203,7 @@ internal static class FarmGroundChecks
             box.Hit(8,25,out _,out var face) && Math.Abs(face.Z)<.01f &&
             !box.Hit(8,30,out _,out _),"the trail box has one level lid and leaves its painted shadow on the ground");
 
-        var stump=Builder.Make(Design.MapFarmStump,16,32,14);
+        var stump=Builder.Make(Design.TownStump,16,32,14);
         check(stump.WorldFaces.Length>100 && stump.Hit(9,11,out _,out var n) && n.Z>.9f &&
             stump.Hit(8,25,out _,out _),"a single round sawn stump includes the cut top and roots across both tiles");
     }

@@ -80,15 +80,10 @@ internal sealed partial class MapBuildings
                             // A different sheet is drawn over the bench. Extend
                             // its coordinate system down to the table feet.
                             Place(Design.TownPicnicPot,x,y,1,2,(_,v,k)=>v==0 && k==id);break;
-                        case 933: Rect(Design.TownCart,1,2);break;
                         case 1497: Rect(Design.TownBarrel,1,2);break;
-                        case 1205 when Has(x,y-1,1181):
-                            Place(Design.TownChest,x,y-1,1,2,(_,v,k)=>k==(v==0?1181:1205));break;
                         case 257 or 307 when x is >=61 and <=64 && y is 85 or 86:
                             Place(Design.TownFlowerCluster,x,y,1,2,(_,v,k)=>v==0 && k==id);break;
                         case 125 or 257 or 307: Rect(Design.TownBloom,1,1);break;
-                        case 129 when Has(x,y-1,100):
-                            Place(Design.TownStump,x,y-1,1,2,(_,v,k)=>k==(v==0?100:129));break;
                     }
                     continue;
                 }

@@ -65,7 +65,7 @@ static class Assemblies
             if(!(bankZ>Terrain.DefaultWater && bankZ<=0) || channelZ!=Terrain.DefaultWater)
                 throw new InvalidDataException($"{season} timber end {bankZ}, {channelZ}");
             yield return new{season,bankZ,channelZ};
-            foreach(var (design,first) in new[]{(Design.MapRailCart,933),(Design.MapFareMeter,1032)})
+            foreach(var (design,first) in new[]{(Design.TownCart,933),(Design.MapFareMeter,1032)})
             {
                 int ink=0,covered=0;
                 var mask=new byte[512];

@@ -35,7 +35,7 @@ internal static class RegionalFormChecks
         check(porch.Hit(82,188,out float sill,out _) && sill>=1 &&
             porch.Hit(104,167,out var jamb,out _) && jamb>sill+8,
             "the carpenter porch has a low step before the recessed entrance on the native canvas");
-        var cart=Build(Design.MapRailCart,16,32);
+        var cart=Build(Design.TownCart,16,32);
         var meter=Build(Design.MapFareMeter,16,32);
         check(cart.Hit(8,6,out float rim,out _) && cart.Hit(8,10,out var bed,out _) && rim>bed &&
             cart.Hit(4,29,out var wheel,out _) && wheel<5 && !cart.Hit(8,31,out _,out _) &&

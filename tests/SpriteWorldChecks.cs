@@ -15,10 +15,14 @@ internal static class SpriteWorldChecks
 
     internal static void Run(Action<bool,string> check)
     {
-        check(PlacementRules.Prefer(Design.TownCart,Design.MapRailCart) &&
-            !PlacementRules.Prefer(Design.MapRailCart,Design.TownCart) &&
-            PlacementRules.Prefer(Design.ValleyCases,Design.MapTrailBox),
-            "map-specific models beat generic atlas pairs in either discovery order");
+        check(PlacementRules.Prefer(Design.TownCart,Design.MapFareMeter) &&
+            !PlacementRules.Prefer(Design.MapFareMeter,Design.TownCart) &&
+            PlacementRules.Prefer(Design.TownCart,Design.MapTrailBox),
+            "a complete assembly takes priority over a fallback pair in either discovery order");
+        check(OutdoorPair.Match(100,129)==Design.TownStump && OutdoorPair.Match(933,958)==Design.TownCart &&
+            OutdoorPair.Match(243,268)==Design.MapTrailBox && OutdoorPair.Match(1032,1057)==Design.MapFareMeter &&
+            OutdoorPair.Match(124,129)==null && OutdoorPair.Match(243,269)==null,
+            "stump, cart and box assemblies require the correct upper and lower frames everywhere");
         foreach(var layout in Enum.GetValues<TerrainLayout>())
         {
             var builder=new TerrainSpriteMap.Builder(5,5,layout);

@@ -6,14 +6,21 @@ internal static class RailStationChecks
     {
         int Roof(int x,int y)=>(x,y) switch
         {
-            (33,37)=>1105,(50,37)=>1107,(33,39)=>1155,(50,39)=>1157,_=>-1
+            (2,1)=>1105,(19,1)=>1107,(2,3)=>1155,(19,3)=>1157,_=>-1
         };
-        int Wall(int x,int y)=>(x,y) switch{(33,42)=>1175,(50,42)=>1178,_=>-1};
-        check(RailStationArt.Native(Roof,Wall) &&
-            !RailStationArt.Native((x,y)=>x==50?-1:Roof(x,y),Wall) &&
+        int Wall(int x,int y)=>(x,y) switch{(2,6)=>1175,(19,6)=>1178,_=>-1};
+        check(RailStationArt.Platform(2,1,Roof,Wall) &&
+            !RailStationArt.Platform(2,1,(x,y)=>x==19?-1:Roof(x,y),Wall) &&
+            !RailStationArt.Platform(1,1,Roof,Wall) &&
             RailStationArt.Sheet(@"Maps\winter_outdoorsTileSheet",25) &&
             !RailStationArt.Sheet("Maps/spring_outdoorsTileSheet2",25),
             "the station uses both native platform ends, the full awning and the seasonal atlas");
+        check(RailStationArt.Crate(1180,1205) && RailStationArt.Crate(1181,1205) &&
+            !RailStationArt.Crate(1181,1204) && !RailStationArt.Crate(1179,1205),
+            "freestanding and sheltered crate variants require matching bodies");
+        check(Enumerable.Range(0,16).Where(y=>y<8 || y>=11).All(y=>
+            RailStationArt.Ink(Design.MapStationCanopy,5*16,47*16+y,0,0,0)!=RailStationArt.CrateInk(1180,y)),
+            "the roof and crate share a frame with disjoint opaque pixels");
         check(RailStationArt.Tile(Design.MapStationCanopy,3,3,1179) &&
             !RailStationArt.Tile(Design.MapStationCanopy,5,3,1179) &&
             RailStationArt.Tile(Design.MapStationCanopy,17,5,1178) &&
@@ -27,6 +34,9 @@ internal static class RailStationChecks
         check(RailStationArt.Paint(platform,new(647,680,2),new(0,-1,0),0,seed).Y>=677 &&
             RailStationArt.Paint(platform,new(647,660,46),new(0,0,-1),0,seed).Y<632,
             "exposed deck edges and the awning underside sample their own native materials");
+        var deck=RailStationArt.Paint(platform,new(713,662,3),System.Numerics.Vector3.UnitZ,0,seed);
+        check(deck.X==713 && deck.Y is >650 and <671,
+            "the platform keeps the stone courses from the matching bay instead of repeating one edge");
         check(RailStationArt.Tile(Design.MapRailWestArch,1,4,527) &&
             RailStationArt.Tile(Design.MapRailEastArch,2,4,748) &&
             !RailStationArt.Tile(Design.MapRailWestArch,2,4,528) &&

@@ -1,5 +1,11 @@
 # Terrain ownership and vertical cliffs
 
+## Outdoor fixtures from complete stamps
+
+The map name used to select a second model for some identical pairs, and the installed-map preview registered only the arches. The shared reader now looks for complete static groups on the same sheet. Its measured masks supply both the native capture and the Atlas. For instance, the open crate can have a short strip of roof in its upper tile. The crate stays at floor height unless its foot is on a registered deck. Each painted part keeps its own depth.
+
+A local scan with and without location hints matched 342 outdoor assemblies across 22 of 259 layouts, including 15 minecarts. All 1,368 seasonal variants retained painted geometry. This comparison covers the shared fixtures, not every named landmark. The Atlas orbit check looks down at the summer platform from yaw 31° and verifies independent contacts on the crate, deck and roof. Check the steps separately. An opaque front view can hide missing rock alongside a flight.
+
 ## Open arches and connected rock courses
 
 Two wrong surfaces can line up perfectly in the game view. At the west rail opening, the atlas contains brick and rock within individual frames. The foreground kept its original paint while the rock surface continued underneath the arch. At the other end, a second middle frame started another course. The ground tried to absorb the difference over one tile, folding back past vertical. A separate full-width lining floor also overlapped the native bed.

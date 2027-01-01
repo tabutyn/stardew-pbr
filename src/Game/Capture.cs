@@ -1073,7 +1073,7 @@ internal sealed partial class Capture
             shore=new(terrainSource,region,world,profiles,tileData,terrainSprites,
                 path=>Pixels(Game1.content.Load<Texture2D>(path)));
         backwoods=locationName=="Backwoods" && tileData.Any(t=>t.BackwoodsBand!=0);
-        railBluff=locationName=="Railroad" && tileData.Any(t=>t.TrackSupport!=0);
+        railBluff=terrainSprites.Tracks.Runs.Count>0;
         lights=farm.objects.Pairs.Where(p=>p.Value.QualifiedItemId=="(O)93" ||
                 LiveObjects.Campfire(p.Value) && p.Value.isOn.Value)
             .Select(p=>{
@@ -1515,7 +1515,7 @@ internal sealed partial class Capture
         return false;
     }
 
-    void Paint(Draw q)
+    void Paint(Draw q,MapBuildings.Site? inset=null)
     {
         var tex=q.Texture;
         var a=q.Origin; var r=q.Right; var s=q.Down;
@@ -1720,6 +1720,10 @@ internal sealed partial class Capture
             Math.Abs(r.X)==16 && Math.Abs(s.Y)==16 && r.Y==0 && s.X==0
             ?mapBuildings.Match(tex.Name,(int)cellTile.X,(int)cellTile.Y,
                 lo.X,lo.Y,xy.X,xy.Y,q.Span.X,q.Span.Y):null;
+        if(inset.HasValue)landmark=inset;
+        else if(landmark is {Design:Design.MapStationCanopy} canopy &&
+            mapBuildings.Inset(canopy,(int)cellTile.X,(int)cellTile.Y,
+                (int)MathF.Round(xy.X/16)+25*(int)MathF.Round(xy.Y/16)) is { } other)Paint(q,other);
         if(wallpaper!=null && landmark is { } shell && IndoorWall.Model(shell.Design))landmark=null;
         if(checkoutPack)landmark=new(Design.MapShopCheckout,48,272,144,304);
         // The little grass clumps above Town's stairs can be the entire
@@ -1914,7 +1918,7 @@ internal sealed partial class Capture
         else if(outdoorSheet && (railBluff || backwoods))
         {
             int? pair=terrain.FenceFoot(tile,tx,ty);
-            if(pair.HasValue || (railBluff || backwoods) && TrackArt.FenceTile(tile))
+            if(pair.HasValue || TrackArt.FenceTile(tile))
             {
                 // A complete rail shares a foot across both painted rows.
                 // At a cut end the one visible row still retains its holes.
@@ -2967,7 +2971,7 @@ internal sealed partial class Capture
             sprites[id]=new(kinds[id],b.X,b.Y,b.Width,b.Height,Math.Max(a.Base,b.Bottom),a.Depth,
                 model,measures.GetValueOrDefault(id)?.Finish(b.X,b.Y,b.Width,b.Height)??default,
                 Level:world.RoomParts.TryGetValue(id,out var piece)?piece.Level:mapBuildings.WizardBasementWall
-                    ?WizardRoomArt.BasementFixtureLift(model,b.Bottom+region.Y):TransportArt.Lift(model),
+                    ?WizardRoomArt.BasementFixtureLift(model,b.Bottom+region.Y):mapBuildings.Lift(model,b.X+region.X,b.Y+region.Y),
                 Turn:turns.GetValueOrDefault(id));
         }
         foreach(var (id,s) in merged)sprites[id]=s;

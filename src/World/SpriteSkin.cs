@@ -48,7 +48,7 @@ internal static class SpriteSkin
             bool maze=MazeArt.Model(sprite.Design);
             var roomModel=Builder.Room(sprite.Design);
             bool saloon=roomModel!=null;
-            bool summit=SummitArt.Model(sprite.Design) || sprite.Design==Design.MapSummitGateRock;
+            bool summit=SummitArt.Model(sprite.Design);
             bool center=CenterRoomArt.Model(sprite.Design);
             bool wizard=WizardRoomArt.Model(sprite.Design);
             bool tunnel=TunnelArt.Model(sprite.Design);
@@ -58,8 +58,8 @@ internal static class SpriteSkin
             bool swamp=SwampArt.Model(sprite.Design);
             bool theater=TheaterArt.Model(sprite.Design);
             bool ranch=RanchArt.Model(sprite.Design);
-            bool farmFixture=sprite.Design is Design.MapFarmStatue or Design.MapFarmStump or Design.MapFarmFlowers or Design.MapTrailBox or
-                Design.MapCampTent or Design.MapTrailPost or Design.MapPorchTable or Design.MapRailCart or Design.MapFareMeter;
+            bool farmFixture=sprite.Design is Design.MapFarmStatue or Design.MapFarmFlowers or Design.MapTrailBox or
+                Design.MapCampTent or Design.MapTrailPost or Design.MapPorchTable or Design.MapFareMeter;
             bool street=sprite.Kind==Kind.House && TownStreet.Building(sprite.Design);
             bool streetFixture=TownStreet.Fixture(sprite.Design);
             int limit=sprite.Design==Design.MapCarpenter?224:TownDetails.Return(sprite.Design)?512:street?256:measured?160:saloon || stableInterior || maze || trades || greenhouse || workshop || wizard?400:GuildArt.Side(sprite.Design) || station || MuseumArt.Wall(sprite.Design) || ShopRoomArt.Rear(sprite.Design) || sprite.Design==Design.MapCenterRear?320:upgrade || fishShop?224:festival || ranch || field || museum?160:wreck || MarketArt.IsBoat(sprite.Design)?320:sprite.Kind==Kind.Transport || theater?256:cabin?160:128;
@@ -549,7 +549,7 @@ internal static class SpriteSkin
                 cache[key]=skin=FitReviewSolid(sprite.Design,template,mask) ?? Builder.FitMeasuredFurniture(sprite,template,mask) ?? Shape(template,mask,street || sprite.Kind==Kind.Transport || cabin || theater || swamp || festival || upgrade || woodland || fishShop || ranch,
                     wreck?.9f:street || cabin || theater || swamp || festival || upgrade || woodland || fishShop || ranch?.6f:0,preserveSolid:street || sprite.Design==Design.MapCarpenter || FarmKitchen.Model(sprite.Design) || sprite.Design==Design.MapTownFountain || streetFixture && sprite.Design is not
                         (Design.TownTuft or Design.TownBloom) || farmFixture || measured || Builder.FixedTableRise(sprite.Design)>0 || sprite.Design==Design.StoneFireplace || TheaterArt.ClosedShell(sprite.Design) || mine || sewer || tunnel || guild || maze || stableInterior || IceFestivalArt.Model(sprite.Design) || FlowerFestivalArt.Model(sprite.Design) || trades || greenhouse || center || wizard || shop || saloon || workshop || station || field && !FieldOfficeArt.Specimen(sprite.Design) && sprite.Design!=Design.MapFieldCanvas || museum && !MuseumArt.Exhibit(sprite.Design) && sprite.Design!=Design.MapMuseumDivider || summit || pier || woodland || fishShop || ranch || TownUpgradeArt.ClosedShell(sprite.Design),
-                    forwardPaint:IrrigationArt.BaseModel(sprite.Design) || DungeonArt.Model(sprite.Design)?template.ForwardDepth:0,minimumHeight:sprite.Design is Design.MapStationBench or Design.MapStationChair?RailStationArt.PlatformHeight:
+                    forwardPaint:IrrigationArt.BaseModel(sprite.Design) || DungeonArt.Model(sprite.Design)?template.ForwardDepth:0,minimumHeight:sprite.Design==Design.MapStationBench?RailStationArt.PlatformHeight:
                         MuseumArt.Exhibit(sprite.Design)?MuseumArt.TableTop:
                         Math.Max(Builder.CraftableContactMinimum(sprite.Design),FieldOfficeArt.Support(sprite.Design)),
                     measuredContacts:DungeonArt.Model(sprite.Design) || street || sprite.Design==Design.MapCarpenter || FarmKitchen.Model(sprite.Design) || streetFixture || measured || HutchHardware.Model(sprite.Design) ||

@@ -85,9 +85,8 @@ internal sealed partial class Builder
         Design.MapResortSeat=>(16,14), Design.MapResortStool or Design.MapResortTable=>(16,10),
         Design.MapTrailBox=>(16,11),
         Design.MapCampTent=>(48,52), Design.MapTrailPost=>(16,6), Design.MapPorchTable=>(16,14),
-        Design.MapRailCart=>(16,14), Design.MapFareMeter=>(16,8),
+        Design.MapFareMeter=>(16,8),
         Design.MapFarmFlowers=>(16,9),
-        Design.MapFarmStump=>(16,14),
         Design.MapFarmStatue=>(16,12),
         Design.TownPlanter=>(64,35),
         Design.TownBench=>(32,14),
@@ -163,7 +162,6 @@ internal sealed partial class Builder
         Design.MapTheaterSign=>(64,12), Design.MapLimousine=>(64,88), Design.MapTrafficCone=>(16,11),
         Design.MapSwampHut=>(112,69), Design.MapSwampTree=>(32,25), Design.MapSwampSapling=>(16,10),
         Design.MapWitchShrineLeft or Design.MapWitchShrineRight=>(32,20),
-        Design.MapSummitGateRock=>(32,17),
         Design.MapSummitSeat=>(48,13),
         Design.MapSummitStump or Design.MapSummitBoulder or Design.MapSummitLimbLeft or Design.MapSummitLimbRight=>(16,14),
         Design.MapTunnelLamp or Design.MapTunnelPanel=>(16,6), Design.MapTunnelOutlet=>(16,11),
@@ -180,7 +178,7 @@ internal sealed partial class Builder
         Design.CoastBollard=>(16,9), Design.CoastStone=>(16,10),
         Design.CoastTimber=>(80,43), Design.CoastDrift=>(16,14),
         Design.CoastTrunk=>(32,11), Design.CoastLeaves=>(16,7),
-        Design.CoastTotem or Design.ValleyPlanter or Design.ValleyCases=>(16,10),
+        Design.CoastTotem or Design.ValleyPlanter=>(16,10),
         Design.ValleyHay=>(32,17),
         Design.MapPierBench=>(48,15), Design.MapPierLamp=>(16,12), Design.MapPierBarrel=>(16,14),
         Design.MapGuildHearth=>(32,26), Design.MapGuildCounter=>(80,26), Design.MapGuildCabinet=>(32,17),
@@ -236,8 +234,7 @@ internal sealed partial class Builder
         Design.MapRailWestArch or Design.MapRailEastArch=>(64,60),
         Design.MapRailSeal=>(16,10),
         Design.MapStationCanopy=>(288,61),
-        Design.MapStationBench=>(48,8), Design.MapStationChair=>(16,12),
-        Design.MapStationSignal=>(16,7), Design.MapStationDropBox=>(32,13),
+        Design.MapStationBench=>(48,8), Design.MapStationDropBox=>(32,13),
         Design.MapWitchShrineCenter=>(48,20), Design.MapWitchCauldron=>(32,19),
         _ when AuthoredFireFixture(shape)=>FireFixtureShell(shape),
         _ when AuthoredSculpture(shape)=>SculptureShell(shape),
@@ -785,10 +782,7 @@ internal sealed partial class Builder
             case Design.MapRailSeal: RailSeal();break;
             case Design.MapStationCanopy: MapStationRoof();break;
             case Design.MapStationBench: MapStationBench();break;
-            case Design.MapStationChair: MapStationChair();break;
-            case Design.MapStationSignal: MapStationSignal();break;
             case Design.MapStationDropBox: MapStationDropBox();break;
-            case Design.MapSummitGateRock: MapSummitGateRock();break;
             case Design.MapSummitSeat: MapSummitSeat();break;
             case Design.MapSummitStump: MapSummitStump();break;
             case Design.MapFarmFlowers:
@@ -804,15 +798,6 @@ internal sealed partial class Builder
                 }
                 break;
             case Design.MapCampTent: MapCampTent();break;
-            case Design.MapRailCart:
-                foreach(int x in new[]{3,10})
-                foreach(int y in new[]{1,10})Box(x,x+3,y,y+3,0,5);
-                Box(1,15,0,13,4,7);
-                Box(1,15,0,2,7,15);
-                Box(1,15,12,14,7,15);
-                foreach(int x in new[]{0,14})Box(x,x+2,0,14,7,15);
-                foreach(int y in new[]{0,12})Box(0,16,y,y+2,14,16);
-                break;
             case Design.MapFareMeter:
                 Box(2,14,0,8,0,3);
                 Box(0,16,0,7,3,24);
@@ -836,15 +821,6 @@ internal sealed partial class Builder
                 // Rows 14–22 are the lid, 23–29 the front. The last
                 // two rows of the lower frame contain only ground shadow.
                 Box(0,16,2,11,0,7);
-                break;
-            case Design.MapFarmStump:
-                // The upper cut spans x5..12, rows 8..15. Keep the
-                // bark upright from the root flare to that same centre.
-                Turn(9,7,4,4,24,(0,1.4f),(5,1.1f),(7,1),(13,1),(14,.94f));
-                foreach(int dx in new[]{-1,1})
-                    foreach(int dy in new[]{-1,1})
-                        Turn(8+dx*4,7+dy*4,4,3,12,(0,1),(2,.78f),(4,.44f));
-                Turn(8,11,2,3,8,(0,1),(4,.8f),(7,.3f));
                 break;
             case Design.MapFarmStatue:
                 Box(2,14,0,12,0,3);
@@ -888,7 +864,7 @@ internal sealed partial class Builder
             case Design.DecorativeBowl:
                 TurnRings(8,6,8,6,24,true,(0,.54f),(2,.72f),(6,.95f),(8,1),(8,.84f),(2,.45f));
                 break;
-            case >=Design.CoastCrate and <=Design.ValleyCases: CoastFixture(shape,frameHeight);break;
+            case >=Design.CoastCrate and <=Design.ValleyHay: CoastFixture(shape,frameHeight);break;
             case Design.MapPierBench: MapPierBench();break;
             case Design.MapPierLamp: MapPierLamp();break;
             case Design.MapPierBarrel: MapPierBarrel();break;

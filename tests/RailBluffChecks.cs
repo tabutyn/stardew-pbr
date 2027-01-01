@@ -48,8 +48,8 @@ internal static class RailBluffChecks
         check(TrackArt.FenceTile(359) && TrackArt.FenceTile(384) && TrackArt.FenceTile(409) &&
             !TrackArt.FenceTile(377) && !TrackArt.FenceTile(411),
             "railroad rails preserve native bars and gaps without claiming grass or bluff accents");
-        check(TrackArt.BoulderTile(0,0,40) && TrackArt.BoulderTile(1,1,57) &&
-            !TrackArt.BoulderTile(0,0,41),
+        check(SurfaceArt.BoulderTile(0,0,40) && SurfaceArt.BoulderTile(1,1,57) &&
+            !SurfaceArt.BoulderTile(0,0,41),
             "the summit barrier matches all four native stone tiles");
         int Rails(int x,int y)=>y switch {43=>x==29?462:529,44=>x==29?487:554,_=>-1};
         check(TrackBeds.Measure(70,62,(x,y)=>x<15?Rails(x,y):-1).Runs.Count==0 &&

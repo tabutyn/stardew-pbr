@@ -15,6 +15,7 @@ internal static class SurfaceArt
     internal static bool Overlay(string layer)=>
         layer!="Back" && (layer.StartsWith("Back",StringComparison.Ordinal) ||
         layer.StartsWith("Buildings",StringComparison.Ordinal) || TerrainSpriteMap.Foreground(layer));
+    internal static bool BoulderTile(int x,int y,int tile)=>(uint)x<2 && (uint)y<2 && tile==40+x+16*y;
     internal static bool Boulder(string family,int id)=>family=="outdoorsTileSheet2" && id is 40 or 41 or 56 or 57;
 }
 internal sealed partial class TerrainSpriteMap
@@ -112,7 +113,7 @@ internal sealed partial class TerrainSpriteMap
             if(k==0)return null;
             var n=entries[k-1];
             if(n.Sheet!=sheet || n.Animated || n.Ink==null || n.Sprite.Family!="outdoorsTileSheet2" ||
-                n.Sprite.Id!=40+u+16*v || Assigned(n.Sprite))return null;
+                !SurfaceArt.BoulderTile(u,v,n.Sprite.Id) || Assigned(n.Sprite))return null;
             for(int j=0;j<16;j++)Array.Copy(n.Ink,j*16,pixels,(v*16+j)*32+u*16,16);
         }
         return pixels;

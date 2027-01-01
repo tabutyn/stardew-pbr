@@ -46,7 +46,7 @@ internal static class BeachPierArt
     internal static bool Model(Design design)=>MarineSupport(design) || Fixture(design) ||
         design is Design.MapPierBench or Design.MapPierLamp or Design.MapPierBarrel;
 
-    internal static bool Fixture(Design design)=>design is >=Design.CoastCrate and <=Design.ValleyCases;
+    internal static bool Fixture(Design design)=>design is >=Design.CoastCrate and <=Design.ValleyHay;
     internal static bool DryBridge(int back,int wall)=>back==336 && wall is 260 or 209;
 
     // The gable overlaps the dock and its furniture. Only claim the
@@ -112,8 +112,6 @@ internal sealed partial class Builder
             case Design.ValleyPlanter:
                 Box(0,16,0,10,0,8);
                 Box(1,15,2,9,8,21);Box(3,13,3,7,21,26);break;
-            case Design.ValleyCases:
-                Box(0,16,0,10,0,12);Box(2,15,1,9,12,24);break;
             case Design.ValleyHay:
                 for(int i=0;i<2;i++)Box(i*16,i*16+16,0,17,0,14);
                 Box(7,25,3,16,14,20);break;

@@ -89,45 +89,39 @@ internal partial class Survey
             }
         }
 
-        // Use the same masonry stamps, palette mask and open vaulted
-        // model as native capture. The lower sleeper remains independent.
-        Frame PlaceArches(Frame frame,TerrainSpriteMap sprites)
+        // The same site, paint mask, reference palette and base as a
+        // private game capture. The review never supplies a location hint.
+        Frame PlaceOutdoor(Frame frame)
         {
-            if(!sheets.TryGetValue("Maps/spring_outdoorsTileSheet",out var reference) ||
-                reference.Width!=400)return frame;
+            var sites=new MapBuildings(native,string.Empty);
+            if(!sites.HasFixtures)return frame;
             var fixtures=frame.Sprites.ToList();
-            foreach(var arch in sprites.Arches())
+            var colors=new Dictionary<Sheet,Microsoft.Xna.Framework.Color[]>();
+            Microsoft.Xna.Framework.Color[] Pixels(Sheet sheet)
             {
-                int left=arch.Left*16,top=arch.Top*16,id=fixtures.Count;
-                var mask=new Cutout(left+32,top+112,64,112);
-                for(int y=0;y<7;y++)
-                for(int x=0;x<4;x++)
-                for(int index=names.Length-1;index>=0;index--)
-                {
-                    string layer=names[index];
-                    if(layer is not ("Buildings" or "Front" or "AlwaysFront"))continue;
-                    int tile=sprites.Tile(arch.Left+x,arch.Top+y,layer);
-                    if(!RailStationArt.Tile(arch.Design,x,y,tile))continue;
-                    // The mod classifies the unmodified spring atlas at the
-                    // original UV. Seasonal recolors supply the displayed ink.
-                    if(Seasonal("Maps/spring_outdoorsTileSheet") is not { } art ||
-                        art.Width!=reference.Width || art.Height!=reference.Height)continue;
-                    for(int j=0;j<256;j++)
-                    {
-                        int offset=4*((tile/25*16+j/16)*art.Width+tile%25*16+j%16);
-                        var key=reference.Bytes;
-                        if(offset+3>=key.Length || art.Bytes[offset+3]<128 ||
-                            !RailStationArt.Masonry(key[offset],key[offset+1],key[offset+2]))continue;
-                        int i=(top+y*16+j/16)*w+left+x*16+j%16;
-                        mask.Paint(i%w,i/w,BitConverter.ToUInt32(art.Bytes,offset));
-                        frame.Owner[i]=id;
-                        ownership[i]=(byte)(index+1);
-                    }
-                    break;
-                }
+                if(!colors.TryGetValue(sheet,out var ink))
+                    colors[sheet]=ink=System.Runtime.InteropServices.MemoryMarshal.Cast<byte,Microsoft.Xna.Framework.Color>(sheet.Bytes).ToArray();
+                return ink;
+            }
+            var layers=names.Select((name,i)=>(name,id:(byte)(i+1))).ToDictionary(p=>p.name,p=>p.id);
+            foreach(var (site,source) in sites.Fixtures)
+            {
+                string key=Sheet.Key(source);
+                if(!key.StartsWith("Maps/"))key="Maps/"+key;
+                if((Seasonal(key)??sheets.GetValueOrDefault(key)) is not { } art)continue;
+                var reference=RailStationArt.Model(site.Design) && art.Width==400 &&
+                    sheets.GetValueOrDefault("Maps/spring_outdoorsTileSheet") is {Width:400} original &&
+                    original.Height==art.Height?Pixels(original):null;
+                int id=fixtures.Count;
+                var (mask,b)=sites.Paint(site,frame.Area,Pixels(art),art.Width,reference,(x,y,layer)=>{
+                    int i=y*w+x;
+                    frame.Owner[i]=id;
+                    ownership[i]=layers[layer];
+                });
                 if(mask.Top==0)continue;
                 frame.World.Paint[id]=mask;
-                fixtures.Add(new(Kind.Prop,left,top,64,112,top+112,60,arch.Design));
+                fixtures.Add(new(MapBuildings.KindOf(site.Design),b.X,b.Y,b.Width,b.Height,b.Bottom,
+                    Design:site.Design,Level:sites.Lift(site.Design,b.X,b.Y)));
             }
             return fixtures.Count==frame.Sprites.Length?frame:frame with {Sprites=fixtures.ToArray()};
         }
@@ -154,7 +148,7 @@ internal partial class Survey
                 sheet=>Seasonal(sheet)??sheets.GetValueOrDefault(sheet),ownership);
             if(!interior)ShoreInput.Read(sourceMap,frame,sheets,path=>SeasonalKey(path)??path,
                 (pixel,layer)=>ownership[pixel]=(byte)(Array.IndexOf(names,layer)+1));
-            if(!interior)frame=PlaceArches(sprites.PlaceObjects(frame),sprites);
+            if(!interior)frame=PlaceOutdoor(sprites.PlaceObjects(frame));
             Scene=new Scene(frame);
             Mesh=Camera.Prepare(Scene);
             if(interior)Room=InteriorFrame.Measure(Scene,Mesh);
